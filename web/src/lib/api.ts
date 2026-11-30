@@ -51,6 +51,8 @@ export interface Akun { id: number; username: string; nama: string; wajibGantiPa
 export interface PeranApp { kode: string; nama: string; keterangan?: string }
 export interface InfoApp {
   aplikasi: string; nama: string; protokol: number; keterangan?: string; peran: PeranApp[];
+  /** versi aplikasi (package.json) dan kode commit build Railway */
+  versi?: string | null; komit?: string | null;
   jumlahSatker: number; jumlahSatkerAktif?: number; jumlahPengguna: number; aktivitasTerakhir?: string | null;
   kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan';
   /** false = aplikasi tanpa satker (mis. Tempa) */

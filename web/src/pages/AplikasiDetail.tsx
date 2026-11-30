@@ -20,6 +20,7 @@ import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut
 import { Pilih, Sakelar } from '../components/Masukan';
 import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
+import { ChipVersiAplikasi } from '../components/ChipVersi';
 
 type Tab = 'ringkasan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
@@ -76,7 +77,7 @@ export function DetailAplikasi() {
   return (
     <>
       <Link to="/aplikasi" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-tinta-2 hover:text-hutan"><ArrowLeft className="size-4" />Aplikasi</Link>
-      <Judul judul={<span className="flex items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}</span>}
+      <Judul judul={<span className="flex flex-wrap items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}<ChipVersiAplikasi a={a} className="text-[12px]" /></span>}
         sub={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           <a href={a.url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{a.url.replace(/^https?:\/\//, '')}</a><span className="hidden sm:inline">· dicek {tanggal(a.dicekPada, true)}</span></span>}
         aksi={<>
@@ -796,6 +797,7 @@ function TabSambungan({ a }: { a: Aplikasi }) {
           <div className="mb-2 flex items-center gap-2 font-semibold"><Building2 className="size-4 text-hutan" />Info aplikasi</div>
           <dl className="space-y-1 text-tinta-2">
             <div>Kode: <b className="text-tinta">{a.info?.aplikasi ?? '-'}</b></div>
+            <div>Versi: <b className="text-tinta">{a.info?.versi ? `v${a.info.versi}` : 'belum dilaporkan'}</b>{a.info?.komit && <span> · build <code className="text-xs">{a.info.komit}</code></span>}</div>
             <div>Protokol: <b className="text-tinta">{a.info?.protokol ?? '-'}</b> · {pakaiSatker(a) ? 'multi-satker' : 'tanpa satker'}</div>
             <div>Peran: <b className="text-tinta">{a.info?.peran.map((p) => p.nama).join(', ') ?? '-'}</b></div>
             {a.info?.fitur && <div className="flex flex-wrap gap-1 pt-1">{a.info.fitur.map((x) => <Lencana key={x}>{x}</Lencana>)}</div>}

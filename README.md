@@ -62,3 +62,6 @@ Panduan perawatan untuk non-IT: [PANDUAN-PEMELIHARAAN.md](PANDUAN-PEMELIHARAAN.m
 
 ---
 © 2026 Bill Van Ricardo Zalukhu · github.com/bills1912
+
+## Versi
+Nomor versi ada di `package.json` (akar repo) → tampil sebagai chip di menu samping & kaki halaman. Naikkan juga di `web/package.json` dan `server/package.json` agar seragam. Versi setiap aplikasi yang tersambung dibaca dari `/api/master/info` (`versi`, `komit` = 7 karakter `RAILWAY_GIT_COMMIT_SHA`) dan tampil sebagai chip; versi yang berubah sejak terakhir dilihat diberi tanda "Baru".

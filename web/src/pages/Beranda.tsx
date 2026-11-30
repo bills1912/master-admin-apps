@@ -10,6 +10,7 @@ import { Hitung, Judul, Kartu, Kosong, Lencana, Tombol, cx, urut, useNotif } fro
 import { JendelaTambahAplikasi, JendelaSatkerSerentak, bukaAplikasi } from './Aplikasi';
 import { JendelaBukaSatker } from './AplikasiDetail';
 import { LogoAplikasi } from '../components/LogoAplikasi';
+import { ChipVersiAplikasi } from '../components/ChipVersi';
 
 const salam = () => { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta' })); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
 
@@ -102,8 +103,9 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
       <div className="flex items-start gap-3">
         <LogoAplikasi a={a} ukuran={44} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="truncate font-display text-lg font-semibold">{a.nama}</h3>
+            <ChipVersiAplikasi a={a} />
             {!a.aktif ? <Lencana>Nonaktif</Lencana> : memeriksa ? <Loader2 className="size-3.5 animate-spin text-tinta-2" /> : a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           </div>
           <div className="truncate text-xs text-tinta-2">{a.url.replace(/^https?:\/\//, '')}</div>

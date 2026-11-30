@@ -11,6 +11,7 @@ import { cx } from './ui';
 import Pengaman from './Pengaman';
 import { Kredit } from './Kredit';
 import { Jam } from './Jam';
+import { ChipVersi } from './ChipVersi';
 import { LogoAplikasi } from './LogoAplikasi';
 
 const MENU = [
@@ -68,7 +69,7 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
         </div>
         <Teks ciut={ciut} className="flex-1">
           <span className="block font-display text-xl font-semibold text-kertas leading-none">Master Admin</span>
-          <span className="mt-1 block text-[11px] text-kertas/60">Pusat kendali aplikasi</span>
+          <span className="mt-1.5 flex items-center gap-1.5 text-[11px] text-kertas/60">Pusat kendali <ChipVersi gelap className="text-[9.5px]" /></span>
         </Teks>
         {tutup && <button onClick={tutup} className="rounded-lg p-2 text-kertas/70 hover:bg-kertas/10" aria-label="Tutup menu"><X className="size-5" /></button>}
       </div>

@@ -8,6 +8,7 @@ import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { Pilih, Sakelar } from '../components/Masukan';
 import { LogoAplikasi } from '../components/LogoAplikasi';
+import { ChipVersiAplikasi } from '../components/ChipVersi';
 
 /**
  * Login sekali klik ke SATU akun nyata di aplikasi (tab baru).
@@ -43,7 +44,7 @@ export function DaftarAplikasi() {
               <Link to={`/aplikasi/${a.id}`} className="group flex items-center gap-4 rounded-2xl border border-garis bg-kartu p-4 transition hover:border-hutan/40 hover:shadow-md">
                 <LogoAplikasi a={a} ukuran={48} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><span className="font-display text-lg font-semibold">{a.nama}</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-display text-lg font-semibold">{a.nama}</span><ChipVersiAplikasi a={a} />
                     {!a.aktif ? <Lencana>Nonaktif</Lencana> : a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : null}</div>
                   <div className="truncate text-sm text-tinta-2">{a.info?.keterangan ?? a.url}</div>
                 </div>
