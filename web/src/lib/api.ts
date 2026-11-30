@@ -65,7 +65,7 @@ export interface Aplikasi {
 export interface Angka { label: string; nilai: number | string; peringatan?: boolean }
 export interface SatkerApp { id: number; kode: string; kodeBps?: string; nama: string; aktif: boolean; jumlahPengguna: number; versiBerlaku?: string | null; ringkas?: string; aktivitasTerakhir?: string | null; dibuatPada?: string; angka?: Angka[] }
 export interface PenggunaApp {
-  id: number; username: string; nama: string; peran: string; aktif: boolean; terkunci?: boolean; loginTerakhir?: string | null; undangan?: boolean; keterangan?: string; menunggu?: boolean;
+  id: number | string; username: string; nama: string; peran: string; aktif: boolean; terkunci?: boolean; loginTerakhir?: string | null; undangan?: boolean; keterangan?: string; menunggu?: boolean;
   progres?: { rating: number; dikuasai: number; total: number; beruntun: number; menit7: number; tier: number; terakhir: string | null } | null;
 }
 export interface SesiApp { id: string; username: string; satkerKode?: string; satkerNama?: string; ip?: string | null; perangkat?: string | null; dibuat: string; terakhirAktif: string; lewatMasterAdmin?: boolean }

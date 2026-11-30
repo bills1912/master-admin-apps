@@ -19,6 +19,7 @@ import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { Pilih, Sakelar } from '../components/Masukan';
 import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
+import { LogoAplikasi } from '../components/LogoAplikasi';
 
 type Tab = 'ringkasan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
@@ -75,7 +76,7 @@ export function DetailAplikasi() {
   return (
     <>
       <Link to="/aplikasi" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-tinta-2 hover:text-hutan"><ArrowLeft className="size-4" />Aplikasi</Link>
-      <Judul judul={a.nama}
+      <Judul judul={<span className="flex items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}</span>}
         sub={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           <a href={a.url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{a.url.replace(/^https?:\/\//, '')}</a><span className="hidden sm:inline">· dicek {tanggal(a.dicekPada, true)}</span></span>}
         aksi={<>
@@ -118,7 +119,7 @@ export function DetailAplikasi() {
 
 /** Tombol login sekali klik. Tanpa penggunaId → aplikasi memilih admin aktif pertama. */
 export function TombolBuka({ a, satkerId = null, penggunaId = null, disabled, children, kecil, varian }:
-  { a: Aplikasi; satkerId?: number | null; penggunaId?: number | null; disabled?: boolean; children: ReactNode; kecil?: boolean; varian?: 'utama' | 'kedua' | 'hantu' }) {
+  { a: Aplikasi; satkerId?: number | null; penggunaId?: number | string | null; disabled?: boolean; children: ReactNode; kecil?: boolean; varian?: 'utama' | 'kedua' | 'hantu' }) {
   const { beri } = useNotif();
   const [p, setP] = useState(false);
   return <Tombol kecil={kecil} varian={varian ?? (kecil ? 'hantu' : 'utama')} memuat={p} disabled={disabled} ikon={<ExternalLink className="size-4" />}
@@ -427,7 +428,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                 <Isian label={viaUndangan ? 'Username (opsional)' : 'Username'} value={baru.username} onChange={(e) => setBaru({ ...baru, username: e.target.value.toLowerCase() })} maxLength={30}
                   bantuan={viaUndangan ? 'Kosongkan bila username dipilih sendiri saat mendaftar.' : 'Huruf kecil, angka, titik, strip. Berlaku untuk semua satker.'} />
               )}
-              <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru({ ...baru, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />
+              {peran.length > 1 && <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru({ ...baru, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
               <div className="flex justify-end gap-2 pt-1">
                 <Tombol kecil varian="kedua" onClick={() => setForm(false)}>Batal</Tombol>
                 <Tombol kecil memuat={tambah.isPending} disabled={baru.nama.length < 2 || (!viaUndangan && baru.username.length < 3)} onClick={() => tambah.mutate()}>{viaUndangan ? 'Buat undangan' : 'Buat akun'}</Tombol>
@@ -447,7 +448,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                     {u.undangan ? <Lencana>Undangan · {namaPeran(u.peran)}</Lencana> : u.menunggu ? <Lencana warna="emas">Menunggu</Lencana> : !u.aktif ? <Lencana warna="merah">Nonaktif</Lencana> : u.terkunci ? <Lencana warna="emas">Terkunci</Lencana> : null}</div>
                   <div className="truncate text-xs text-tinta-2">{u.username}{u.loginTerakhir ? ` · masuk ${tanggal(u.loginTerakhir, true)}` : ''}{u.keterangan ? ` · ${u.keterangan}` : ''}</div>
                 </div>
-                {!u.undangan && <Pilih kecil className="w-full sm:w-[140px]" nilai={u.peran} ubah={(v) => ubah(u, { peran: v })} ariaLabel={`Peran ${u.nama}`} lebarMenu={260}
+                {!u.undangan && peran.length > 1 && <Pilih kecil className="w-full sm:w-[140px]" nilai={u.peran} ubah={(v) => ubah(u, { peran: v })} ariaLabel={`Peran ${u.nama}`} lebarMenu={260}
                   opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
               </div>
               {u.progres && (

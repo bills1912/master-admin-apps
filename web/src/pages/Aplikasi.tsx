@@ -7,12 +7,13 @@ import { api, pakaiSatker, type Aplikasi, type SatkerApp } from '../lib/api';
 import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { Pilih, Sakelar } from '../components/Masukan';
+import { LogoAplikasi } from '../components/LogoAplikasi';
 
 /**
  * Login sekali klik ke SATU akun nyata di aplikasi (tab baru).
  * Tanpa penggunaId, aplikasi memilih admin aktif pertama di satker itu.
  */
-export async function bukaAplikasi(id: number, satkerId: number | null, penggunaId: number | null = null) {
+export async function bukaAplikasi(id: number, satkerId: number | null, penggunaId: number | string | null = null) {
   const tab = window.open('', '_blank'); // dibuka langsung saat klik agar tidak diblokir browser
   try {
     const r = await api<{ url: string; akun?: { username: string; nama: string } | null }>(`/aplikasi/${id}/sso`, { body: { satkerId, penggunaId } });
@@ -40,7 +41,7 @@ export function DaftarAplikasi() {
           {q.data.map((a, i) => (
             <motion.div key={a.id} {...urut(i)}>
               <Link to={`/aplikasi/${a.id}`} className="group flex items-center gap-4 rounded-2xl border border-garis bg-kartu p-4 transition hover:border-hutan/40 hover:shadow-md">
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl font-display text-xl font-bold text-white" style={{ background: a.warna }}>{a.nama.slice(0, 1)}</span>
+                <LogoAplikasi a={a} ukuran={48} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2"><span className="font-display text-lg font-semibold">{a.nama}</span>
                     {!a.aktif ? <Lencana>Nonaktif</Lencana> : a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : null}</div>
@@ -129,7 +130,7 @@ export function JendelaSatkerSerentak({ buka, tutup, aplikasi }: { buka: boolean
               {aplikasi.map((a) => (
                 <button key={a.id} type="button" onClick={() => setPilih((p) => (p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id]))}
                   className={cx('flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition', pilih.includes(a.id) ? 'border-hutan bg-hutan-muda/50' : 'border-garis')}>
-                  <span className="size-3 rounded-full" style={{ background: a.warna }} /><span className="flex-1 font-semibold">{a.nama}</span>
+                  <LogoAplikasi a={a} ukuran={22} /><span className="flex-1 font-semibold">{a.nama}</span>
                   <span className="text-xs text-tinta-2">{a.info?.kolomSatker?.kodeBps ? 'pakai kode SAKTI + BPS' : 'pakai kode BPS'}</span>
                   <span className={cx('grid size-5 place-items-center rounded-md border', pilih.includes(a.id) ? 'border-hutan bg-hutan text-white' : 'border-garis')}>{pilih.includes(a.id) && '✓'}</span>
                 </button>

@@ -12,6 +12,8 @@ import { GalatAplikasi, panggil, periksaUrl } from '../lib/klien.js';
 
 export const r = Router();
 const idP = z.coerce.number().int().positive();
+/** id pengguna di aplikasi: angka (Auto POK, Seemitra, Tempa) atau teks acak (Linkku) */
+const idPengguna = z.union([z.number().int().positive(), z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)]);
 
 interface BarisAplikasi { id: number; nama: string; url: string; rahasia: string; sidik: string; warna: string; urutan: number; aktif: boolean; info: any; status: string; pesan_status: string | null; dicek_pada: string | null }
 const tampil = (a: BarisAplikasi) => ({
@@ -190,7 +192,7 @@ r.post('/:id/satker/:sid/pengguna', h(async (req, res) => {
 }));
 
 r.patch('/:id/pengguna/:uid', h(async (req, res) => {
-  const a = await ambil(req); const uid = idP.parse(req.params.uid);
+  const a = await ambil(req); const uidTeks = String(req.params.uid); const uid = idPengguna.parse(/^\d+$/.test(uidTeks) ? Number(uidTeks) : uidTeks);
   const p = z.object({ satkerId: z.number().int().positive().optional(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
     aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
@@ -200,6 +202,45 @@ r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   const hasil = await ke(a, 'PATCH', `/api/master/pengguna/${uid}`, body);
   await catat(req, p.data.resetPassword ? 'reset_password_pengguna' : 'ubah_pengguna', a.nama, { pengguna: uid, satker: p.data.satkerId, ...p.data, satkerId: undefined });
   res.json(hasil);
+}));
+
+/* ---------- Logo aplikasi ----------
+ * Diambil dari server aplikasi (info.logo, atau /logo.svg, /favicon.svg, /static/logo.svg, /favicon.ico),
+ * disimpan di memori 6 jam, lalu disajikan dari domain Master Admin sendiri (tanpa skrip, tidak bisa menjalankan apa pun). */
+const TIPE_LOGO = /^(image\/svg\+xml|image\/png|image\/jpeg|image\/webp|image\/gif|image\/x-icon|image\/vnd\.microsoft\.icon)/;
+const cacheLogo = new Map<string, { sampai: number; tipe?: string; isi?: Buffer }>();
+async function ambilLogo(a: BarisAplikasi): Promise<{ sampai: number; tipe?: string; isi?: Buffer }> {
+  const kunci = `${a.id}|${a.url}|${a.info?.logo ?? ''}`;
+  const ada = cacheLogo.get(kunci);
+  if (ada && ada.sampai > Date.now()) return ada;
+  const calon = [a.info?.logo, '/logo.svg', '/favicon.svg', '/static/logo.svg', '/favicon.ico']
+    .filter((x): x is string => typeof x === 'string' && /^\/[A-Za-z0-9._\/-]{1,120}$/.test(x) && !x.includes('..'));
+  for (const jalur of [...new Set(calon)]) {
+    try {
+      const res = await fetch(a.url + jalur, { redirect: 'follow', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': 'MasterAdmin-Connector/1.0 (logo)', Accept: 'image/*' } });
+      const tipe = (res.headers.get('content-type') ?? '').toLowerCase();
+      if (!res.ok || !TIPE_LOGO.test(tipe) || new URL(res.url).origin !== new URL(a.url).origin) continue;
+      const isi = Buffer.from(await res.arrayBuffer());
+      if (!isi.length || isi.length > 300_000) continue;
+      const hasil = { sampai: Date.now() + 6 * 3600e3, tipe: tipe.split(';')[0], isi };
+      cacheLogo.set(kunci, hasil);
+      return hasil;
+    } catch { /* coba berkas berikutnya */ }
+  }
+  const kosong = { sampai: Date.now() + 10 * 60e3 };
+  cacheLogo.set(kunci, kosong);
+  return kosong;
+}
+r.get('/:id/logo', h(async (req, res) => {
+  const id = idP.safeParse(req.params.id);
+  if (!id.success) return res.status(400).end();
+  const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [id.data]);
+  if (!a) return res.status(404).end();
+  const l = await ambilLogo(a);
+  if (!l.isi) return res.status(404).end();
+  res.set({ 'Content-Type': l.tipe!, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
+  res.send(l.isi);
 }));
 
 /* ---------- Pengguna aplikasi tanpa satker (mis. Tempa) ---------- */
@@ -334,7 +375,7 @@ r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
 /* ---------- Login sekali klik ---------- */
 r.post('/:id/sso', h(async (req, res) => {
   const a = await ambil(req);
-  const p = z.object({ satkerId: z.number().int().positive().nullable().default(null), penggunaId: z.number().int().positive().nullable().default(null) }).strict().safeParse(req.body ?? {});
+  const p = z.object({ satkerId: z.number().int().positive().nullable().default(null), penggunaId: idPengguna.nullable().default(null) }).strict().safeParse(req.body ?? {});
   if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
   if (multiSatker(a) && !p.data.satkerId) return res.status(400).json({ pesan: 'Pilih satker yang akan dibuka.' });
   const body: Record<string, unknown> = { nama: req.akun!.nama };

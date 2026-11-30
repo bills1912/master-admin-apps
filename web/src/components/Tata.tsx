@@ -11,6 +11,7 @@ import { cx } from './ui';
 import Pengaman from './Pengaman';
 import { Kredit } from './Kredit';
 import { Jam } from './Jam';
+import { LogoAplikasi } from './LogoAplikasi';
 
 const MENU = [
   { ke: '/', label: 'Beranda', ikon: LayoutDashboard },
@@ -92,10 +93,7 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
               <Tip key={a.id} teks={`${a.nama}${a.status === 'galat' ? ' — bermasalah' : ''}`} aktif={!!ciut}>
                 <NavLink to={`/aplikasi/${a.id}`} onClick={tutup} aria-label={a.nama}
                   className={({ isActive }) => cx('flex h-10 items-center gap-3 rounded-xl px-[15px] text-[13px] transition-colors', isActive ? 'bg-kertas/15 text-kertas' : 'text-kertas/70 hover:bg-kertas/10 hover:text-kertas')}>
-                  <span className="relative grid size-[18px] shrink-0 place-items-center">
-                    <span className="size-2.5 rounded-full" style={{ background: a.warna }} />
-                    <span className={cx('absolute -right-0.5 -bottom-0.5 size-2 rounded-full border border-hutan', a.status === 'ok' ? 'bg-[#6fd19a]' : a.status === 'galat' ? 'bg-bata' : 'bg-kertas/40')} />
-                  </span>
+                  <LogoAplikasi a={a} ukuran={20} status gelap />
                   <Teks ciut={ciut} className="truncate">{a.nama}</Teks>
                 </NavLink>
               </Tip>

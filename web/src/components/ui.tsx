@@ -43,7 +43,7 @@ export function Lencana({ warna = 'abu', children, className }: { warna?: 'abu' 
   return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', g, className)}>{children}</span>;
 }
 
-export function Judul({ judul, sub, aksi }: { judul: string; sub?: ReactNode; aksi?: ReactNode }) {
+export function Judul({ judul, sub, aksi }: { judul: ReactNode; sub?: ReactNode; aksi?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>

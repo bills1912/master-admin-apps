@@ -9,6 +9,7 @@ import { tanggal } from '../lib/format';
 import { Hitung, Judul, Kartu, Kosong, Lencana, Tombol, cx, urut, useNotif } from '../components/ui';
 import { JendelaTambahAplikasi, JendelaSatkerSerentak, bukaAplikasi } from './Aplikasi';
 import { JendelaBukaSatker } from './AplikasiDetail';
+import { LogoAplikasi } from '../components/LogoAplikasi';
 
 const salam = () => { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta' })); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
 
@@ -99,7 +100,7 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
     <Kartu className="group relative overflow-hidden p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
       <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: a.warna }} />
       <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl font-display text-lg font-bold text-white" style={{ background: a.warna }}>{a.nama.slice(0, 1)}</span>
+        <LogoAplikasi a={a} ukuran={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate font-display text-lg font-semibold">{a.nama}</h3>
