@@ -40,14 +40,14 @@ export function Kartu({ className, children, ...p }: { className?: string; child
 
 export function Lencana({ warna = 'abu', children, className }: { warna?: 'abu' | 'hijau' | 'emas' | 'merah' | 'ungu' | 'biru'; children: ReactNode; className?: string }) {
   const g = { abu: 'bg-kertas-2 text-tinta-2', hijau: 'bg-daun-muda text-daun', emas: 'bg-kuningan-muda text-[#8a6320]', merah: 'bg-bata-muda text-bata', ungu: 'bg-ungu-muda text-ungu', biru: 'bg-hutan-muda text-hutan' }[warna];
-  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', g, className)}>{children}</span>;
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] max-w-full font-semibold [overflow-wrap:anywhere]', g, className)}>{children}</span>;
 }
 
 export function Judul({ judul, sub, aksi }: { judul: ReactNode; sub?: ReactNode; aksi?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="font-display text-[30px] leading-tight font-semibold tracking-tight">{judul}</motion.h1>
+      <div className="min-w-0 max-w-full">
+        <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="font-display text-[24px] leading-tight sm:text-[30px] font-semibold tracking-tight">{judul}</motion.h1>
         {sub && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.08 }} className="mt-1 text-sm text-tinta-2">{sub}</motion.div>}
       </div>
       {aksi && <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} className="flex flex-wrap items-center gap-2">{aksi}</motion.div>}

@@ -104,7 +104,7 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
         <LogoAplikasi a={a} ukuran={44} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="truncate font-display text-lg font-semibold">{a.nama}</h3>
+            <h3 title={a.nama} className="line-clamp-2 min-w-0 font-display text-lg leading-snug font-semibold">{a.nama}</h3>
             <ChipVersiAplikasi a={a} />
             {a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}
             {!a.aktif ? <Lencana>Nonaktif</Lencana> : memeriksa ? <Loader2 className="size-3.5 animate-spin text-tinta-2" /> : a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}

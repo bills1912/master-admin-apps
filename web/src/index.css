@@ -51,7 +51,12 @@
   100% { transform: translateY(1100%); opacity: 0; }
 }
 
-html { -webkit-font-smoothing: antialiased; }
+html { -webkit-font-smoothing: antialiased; overflow-x: clip; }
+
+/* Responsif: isi grid tidak boleh melebarkan kolom (nama aplikasi/URL panjang tetap terpotong
+   atau terbungkus, bukan membuat halaman lebih lebar dari layar). */
+.grid > * { min-width: 0; }
+h1, h2, h3, h4 { overflow-wrap: anywhere; }
 body {
   @apply bg-kertas text-tinta font-sans;
   font-feature-settings: 'cv11', 'ss01';
