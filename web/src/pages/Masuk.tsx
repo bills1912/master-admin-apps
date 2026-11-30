@@ -167,10 +167,13 @@ export default function Masuk() {
       if (tsWidget.current && window.turnstile) window.turnstile.reset(tsWidget.current);
     } finally { setProses(false); }
   };
+  // "Percayai perangkat ini": bawaannya tercentang, pilihan terakhir diingat di peramban ini
+  const [ingat, setIngat] = useState(() => { try { return localStorage.getItem('ma-ingat-perangkat') !== '0'; } catch { return true; } });
+  const ubahIngat = (v: boolean) => { setIngat(v); try { localStorage.setItem('ma-ingat-perangkat', v ? '1' : '0'); } catch { /* abaikan */ } };
   const kirim2fa = async (k = kode) => {
     if (k.length !== 6) return;
     setProses(true); setGalat('');
-    try { selesai(await api<{ akun: Akun; csrf: string }>('/auth/login-2fa', { body: { tiket, kode: k } })); }
+    try { selesai(await api<{ akun: Akun; csrf: string }>('/auth/login-2fa', { body: { tiket, kode: k, ingat } })); }
     catch (err) { gagal(err); setKode(''); if ((err as ApiError).status === 410) { setTiket(null); muatCaptcha(); } }
     finally { setProses(false); }
   };
@@ -236,6 +239,13 @@ export default function Masuk() {
                 <motion.div key="2fa" className="space-y-4" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }}>
                   <div className="flex items-start gap-3 rounded-2xl bg-hutan-muda p-4 text-sm"><Smartphone className="mt-0.5 size-5 shrink-0 text-hutan" /><span>Buka aplikasi autentikator di HP Anda, lalu ketik <b>kode 6 angka</b> untuk Master Admin.</span></div>
                   <KotakKode nilai={kode} ubah={(v) => { setKode(v); if (v.length === 6) kirim2fa(v); }} disabled={proses} />
+                  <motion.button type="button" whileTap={{ scale: 0.98 }} onClick={() => ubahIngat(!ingat)} aria-pressed={ingat}
+                    className={cx('flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition', ingat ? 'border-hutan/40 bg-hutan-muda/50' : 'border-garis hover:border-tinta-2/40')}>
+                    <span className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition', ingat ? 'border-hutan bg-hutan text-kertas' : 'border-garis bg-white')}>
+                      <AnimatePresence>{ingat && <motion.svg initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} exit={{ opacity: 0 }} viewBox="0 0 16 16" className="size-3.5"><motion.path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.25 }} /></motion.svg>}</AnimatePresence>
+                    </span>
+                    <span className="text-[13px] leading-snug"><b className="block">Percayai perangkat ini</b><span className="text-tinta-2">Lain kali di peramban ini cukup password, tanpa kode. Jangan centang di komputer umum.</span></span>
+                  </motion.button>
                   <AnimatePresence>{galat && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="rounded-xl bg-bata-muda px-3.5 py-2.5 text-[13px] font-medium text-bata">{galat}</motion.div>}</AnimatePresence>
                   <Tombol memuat={proses} disabled={kode.length !== 6} onClick={() => kirim2fa()} className="h-12 w-full text-[15px]">Verifikasi</Tombol>
                   <button onClick={() => { setTiket(null); setGalat(''); muatCaptcha(); }} className="mx-auto flex items-center gap-1.5 text-sm text-tinta-2 hover:text-tinta"><ArrowLeft className="size-4" />Kembali</button>

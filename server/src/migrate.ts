@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS riwayat (
   ip TEXT
 );
 CREATE INDEX IF NOT EXISTS riwayat_waktu_idx ON riwayat(waktu DESC);
+-- Perangkat tepercaya: setelah kode 2 langkah benar & "percayai perangkat ini" dicentang,
+-- login berikutnya dari peramban yang sama cukup password + CAPTCHA. Hanya hash token yang disimpan.
+CREATE TABLE IF NOT EXISTS perangkat_tepercaya (
+  id SERIAL PRIMARY KEY,
+  akun_id INT NOT NULL REFERENCES akun(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  nama TEXT NOT NULL,
+  ip TEXT,
+  dibuat TIMESTAMPTZ NOT NULL DEFAULT now(),
+  dipakai_terakhir TIMESTAMPTZ NOT NULL DEFAULT now(),
+  kedaluwarsa TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS perangkat_akun_idx ON perangkat_tepercaya(akun_id);
 `;
 
 export async function migrate() {

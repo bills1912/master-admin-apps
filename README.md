@@ -65,3 +65,9 @@ Panduan perawatan untuk non-IT: [PANDUAN-PEMELIHARAAN.md](PANDUAN-PEMELIHARAAN.m
 
 ## Versi
 Nomor versi ada di `package.json` (akar repo) → tampil sebagai chip di menu samping & kaki halaman. Naikkan juga di `web/package.json` dan `server/package.json` agar seragam. Versi setiap aplikasi yang tersambung dibaca dari `/api/master/info` (`versi`, `komit` = 7 karakter `RAILWAY_GIT_COMMIT_SHA`) dan tampil sebagai chip; versi yang berubah sejak terakhir dilihat diberi tanda "Baru".
+
+## Perangkat tepercaya (verifikasi 2 langkah)
+Saat memasukkan kode 2 langkah, centang **Percayai perangkat ini**. Login berikutnya dari peramban yang sama cukup password + CAPTCHA.
+- Disimpan sebagai cookie acak `ma_perangkat` (httpOnly, SameSite=Strict, path `/api/auth`); server hanya menyimpan hash-nya (tabel `perangkat_tepercaya`).
+- Berlaku 90 hari sejak terakhir dipakai; nama peramban + OS harus sama (cookie yang dibawa ke perangkat lain tetap diminta kode); maksimal 10 perangkat per akun.
+- Dihapus otomatis saat password diganti/di-reset, akun dinonaktifkan, atau 2 langkah dimatikan. Daftar & hapus manual: Akun & Keamanan → Verifikasi 2 langkah → Perangkat tepercaya.

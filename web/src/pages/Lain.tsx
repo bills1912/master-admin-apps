@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, Copy, KeyRound, Search, ShieldCheck, ShieldOff, Smartphone, UserPlus, Users } from 'lucide-react';
+import { ChevronDown, Copy, KeyRound, Monitor, MonitorSmartphone, Search, ShieldCheck, ShieldOff, Smartphone, Trash2, UserPlus, Users } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSesi } from '../lib/sesi';
 import { tanggal } from '../lib/format';
@@ -11,7 +11,7 @@ import { Kredit } from '../components/Kredit';
 
 const NAMA_AKSI: Record<string, string> = {
   login: 'Masuk', logout: 'Keluar', login_gagal: 'Gagal masuk', login_2fa_gagal: 'Kode 2 langkah salah', akun_dikunci: 'Akun dikunci',
-  ganti_password: 'Ganti password', aktifkan_2fa: 'Aktifkan 2 langkah', matikan_2fa: 'Matikan 2 langkah', reset_darurat: 'Reset darurat',
+  ganti_password: 'Ganti password', aktifkan_2fa: 'Aktifkan 2 langkah', matikan_2fa: 'Matikan 2 langkah', login_perangkat_tepercaya: 'Masuk dari perangkat tepercaya', percayai_perangkat: 'Percayai perangkat', hapus_perangkat: 'Hapus perangkat tepercaya', hapus_semua_perangkat: 'Hapus semua perangkat tepercaya', reset_darurat: 'Reset darurat',
   tambah_aplikasi: 'Sambungkan aplikasi', ubah_aplikasi: 'Ubah sambungan', hapus_aplikasi: 'Putuskan aplikasi', buka_aplikasi: 'Buka aplikasi (login sekali klik)',
   tambah_satker: 'Tambah satker', ubah_satker: 'Ubah satker', aktifkan_satker: 'Aktifkan satker', nonaktifkan_satker: 'Nonaktifkan satker', tambah_satker_serentak: 'Tambah satker serentak',
   tambah_pengguna: 'Tambah pengguna', ubah_pengguna: 'Ubah pengguna', reset_password_pengguna: 'Reset password pengguna',
@@ -93,7 +93,7 @@ function DuaLangkah() {
         <h3 className="font-display text-lg font-semibold">Verifikasi 2 langkah</h3>
         {user?.totpAktif ? <Lencana warna="hijau"><ShieldCheck className="size-3" />Aktif</Lencana> : <Lencana warna="emas">Belum aktif</Lencana>}
       </div>
-      <p className="text-sm text-tinta-2">Selain password, setiap masuk juga meminta kode 6 angka dari aplikasi autentikator di HP (Google Authenticator, Microsoft Authenticator, dll.).</p>
+      <p className="text-sm text-tinta-2">Selain password, masuk dari perangkat baru juga meminta kode 6 angka dari aplikasi autentikator di HP (Google Authenticator, Microsoft Authenticator, dll.). Perangkat yang sudah Anda percayai tidak dimintai kode lagi.</p>
       <AnimatePresence mode="popLayout" initial={false}>
         {user?.totpAktif ? (
           matikan ? (
@@ -102,7 +102,7 @@ function DuaLangkah() {
               <KotakKode nilai={kode} ubah={(v) => { setKode(v); if (v.length === 6) mati.mutate(v); }} disabled={mati.isPending} />
               <Tombol kecil varian="kedua" onClick={() => setMatikan(false)}>Batal</Tombol>
             </motion.div>
-          ) : <motion.div key="aktif" className="mt-4"><Tombol varian="kedua" ikon={<ShieldOff className="size-4" />} onClick={() => { setMatikan(true); setKode(''); }}>Matikan</Tombol></motion.div>
+          ) : <motion.div key="aktif" className="mt-4"><Tombol varian="kedua" ikon={<ShieldOff className="size-4" />} onClick={() => { setMatikan(true); setKode(''); }}>Matikan</Tombol><PerangkatTepercaya /></motion.div>
         ) : langkah ? (
           <motion.div key="atur" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4 space-y-4">
             <div className="flex flex-col items-center gap-3 rounded-2xl bg-kertas-2/60 p-4 sm:flex-row">
@@ -118,6 +118,43 @@ function DuaLangkah() {
         ) : <motion.div key="mulai" className="mt-4"><Tombol memuat={mulai.isPending} ikon={<Smartphone className="size-4" />} onClick={() => mulai.mutate()}>Aktifkan sekarang</Tombol></motion.div>}
       </AnimatePresence>
     </Kartu>
+  );
+}
+
+/** Perangkat yang tidak perlu kode 2 langkah lagi (dicentang "Percayai perangkat ini" saat masuk) */
+function PerangkatTepercaya() {
+  const qc = useQueryClient(); const { beri, tanya } = useNotif();
+  const q = useQuery({ queryKey: ['perangkat'], queryFn: () => api<{ id: number; nama: string; ip: string | null; dibuat: string; dipakaiTerakhir: string; kedaluwarsa: string; perangkatIni: boolean }[]>('/auth/perangkat') });
+  const hapus = async (body: { id: number } | { semua: true }, teks: string) => {
+    if (!(await tanya({ judul: 'Hapus perangkat tepercaya?', teks, ya: 'Hapus', bahaya: true }))) return;
+    try { await api('/auth/perangkat/hapus', { body }); beri('Perangkat dihapus. Masuk berikutnya dari perangkat itu meminta kode lagi.'); qc.invalidateQueries({ queryKey: ['perangkat'] }); }
+    catch (e) { beri((e as Error).message, 'galat'); }
+  };
+  const daftar = q.data ?? [];
+  return (
+    <div className="mt-6 border-t border-garis pt-5">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="flex items-center gap-2 font-semibold"><MonitorSmartphone className="size-4 text-hutan" />Perangkat tepercaya</h4>
+        {daftar.length > 1 && <Tombol kecil varian="hantu" className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => hapus({ semua: true }, 'Semua perangkat akan diminta kode 2 langkah lagi saat masuk berikutnya.')}>Hapus semua</Tombol>}
+      </div>
+      <p className="mb-3 text-[13px] text-tinta-2">Perangkat di bawah ini cukup memakai password saat masuk. Berlaku 90 hari sejak terakhir dipakai, dan otomatis dihapus bila password diganti atau verifikasi 2 langkah dimatikan.</p>
+      {q.isLoading ? <Memuat /> : !daftar.length ? <p className="rounded-xl bg-kertas-2/60 px-3 py-3 text-sm text-tinta-2">Belum ada. Centang <b>Percayai perangkat ini</b> saat memasukkan kode 2 langkah.</p> : (
+        <ul className="space-y-2">
+          <AnimatePresence initial={false}>
+            {daftar.map((d, i) => (
+              <motion.li key={d.id} layout {...urut(i)} exit={{ opacity: 0, x: 20 }} className={cx('flex flex-wrap items-center gap-3 rounded-2xl border p-3', d.perangkatIni ? 'border-hutan/40 bg-hutan-muda/40' : 'border-garis')}>
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-kertas-2 text-hutan">{/Android|iPhone/.test(d.nama) ? <Smartphone className="size-4" /> : <Monitor className="size-4" />}</span>
+                <span className="min-w-0 flex-1 basis-40">
+                  <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">{d.nama}{d.perangkatIni && <Lencana warna="hijau">Perangkat ini</Lencana>}</span>
+                  <span className="block text-xs text-tinta-2">Dipakai {tanggal(d.dipakaiTerakhir, true)}{d.ip ? ` · ${d.ip}` : ''} · dipercaya sejak {tanggal(d.dibuat)}</span>
+                </span>
+                <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} onClick={() => hapus({ id: d.id }, d.perangkatIni ? 'Perangkat ini akan diminta kode 2 langkah lagi saat masuk berikutnya.' : `${d.nama} akan diminta kode 2 langkah lagi saat masuk berikutnya.`)}>Hapus</Tombol>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+    </div>
   );
 }
 
