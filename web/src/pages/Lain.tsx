@@ -7,6 +7,7 @@ import { useSesi } from '../lib/sesi';
 import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { KotakKode, LatarJaringan } from './Masuk';
+import { Kredit } from '../components/Kredit';
 
 const NAMA_AKSI: Record<string, string> = {
   login: 'Masuk', logout: 'Keluar', login_gagal: 'Gagal masuk', login_2fa_gagal: 'Kode 2 langkah salah', akun_dikunci: 'Akun dikunci',
@@ -54,6 +55,7 @@ export function WajibGanti() {
           <FormGantiPassword wajib />
           <button onClick={() => keluar()} className="mt-4 text-sm text-tinta-2 underline hover:text-tinta">Keluar</button>
         </Kartu>
+        <Kredit gelap className="mt-5" />
       </motion.div>
     </div>
   );

@@ -5,6 +5,7 @@ import { api, ApiError, type Akun } from '../lib/api';
 import { useSesi } from '../lib/sesi';
 import { Tombol, cx } from '../components/ui';
 import { Logo } from '../components/Logo';
+import { Kredit } from '../components/Kredit';
 
 /* ------------------------------------------------------------------ */
 /* Latar: garis kontur topografi — tergambar pelan sekali saat dibuka, */
@@ -255,6 +256,7 @@ export default function Masuk() {
             </AnimatePresence>
           </motion.div>
           <p className="mt-5 text-center text-[11px] text-kertas/60">Hanya untuk pengelola. Setiap tindakan tercatat.</p>
+          <Kredit gelap className="mt-4" />
         </motion.div>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { api, type Aplikasi } from '../lib/api';
 import { useSesi } from '../lib/sesi';
 import { cx } from './ui';
 import Pengaman from './Pengaman';
+import { Kredit } from './Kredit';
 
 const MENU = [
   { ke: '/', label: 'Beranda', ikon: LayoutDashboard },
@@ -128,9 +129,6 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
           </Tip>
         </div>
       </div>
-      <div className={cx('pb-4 text-[10px] text-kertas/40', ciut ? 'px-0 text-center' : 'px-5')} title="Bill Van Ricardo Zalukhu · github.com/bills1912">
-        {ciut ? '©' : <>© {new Date().getFullYear()} Bill Van Ricardo Zalukhu · github.com/bills1912</>}
-      </div>
     </div>
   );
 }
@@ -167,6 +165,7 @@ export default function Tata() {
         {/* Animasi masuk halaman memakai CSS: selalu selesai, tidak menunggu halaman sebelumnya (mencegah halaman kosong) */}
         <div key={loc.pathname} className="animate-halaman mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8">
           <Pengaman kunci={loc.pathname}><Outlet /></Pengaman>
+          <Kredit className="mt-10 border-t border-garis/70 pt-4" />
         </div>
       </main>
     </div>
