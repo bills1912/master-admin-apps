@@ -7,89 +7,108 @@ import { Tombol, cx } from '../components/ui';
 import { Logo } from '../components/Logo';
 
 /* ------------------------------------------------------------------ */
-/* Animasi: pusat kendali — hub di tengah, aplikasi mengorbit,         */
-/* sinyal mengalir dari pusat ke setiap aplikasi.                       */
+/* Latar: garis kontur topografi — tergambar pelan sekali saat dibuka, */
+/* lalu diam. Tenang, tidak berputar, tidak berkedip.                  */
 /* ------------------------------------------------------------------ */
-const SIMPUL = [
-  { sudut: -90, label: 'POK', warna: '#d9a441' },
-  { sudut: -18, label: 'Mitra', warna: '#8fc7a8' },
-  { sudut: 54, label: 'Satker', warna: '#f5f1e8' },
-  { sudut: 126, label: 'Akun', warna: '#8fc7a8' },
-  { sudut: 198, label: '+', warna: '#d9a441' },
+function konturPath(cx: number, cy: number, r: number, seed: number) {
+  const n = 72; const pts: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const g = 1 + 0.09 * Math.sin(3 * t + seed) + 0.05 * Math.sin(5 * t + seed * 1.7) + 0.03 * Math.cos(7 * t + seed * 0.6);
+    pts.push(`${(cx + Math.cos(t) * r * g * 1.25).toFixed(1)},${(cy + Math.sin(t) * r * g).toFixed(1)}`);
+  }
+  return 'M' + pts.join('L') + 'Z';
+}
+const KONTUR = [
+  ...Array.from({ length: 9 }, (_, i) => ({ d: konturPath(1180, 140, 70 + i * 58, 0.4 + i * 0.22), i })),
+  ...Array.from({ length: 7 }, (_, i) => ({ d: konturPath(180, 860, 60 + i * 62, 2.1 + i * 0.3), i })),
 ];
 
-function PusatKendali() {
+/** Latar hijau dengan garis kontur dan butiran halus */
+export function LatarJaringan() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_15%_10%,#2c5a4a_0%,transparent_55%),radial-gradient(90%_70%_at_100%_100%,#183a2f_0%,transparent_60%)]" />
+      <svg viewBox="0 0 1440 960" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
+        {KONTUR.map((k, idx) => (
+          <motion.path key={idx} d={k.d} fill="none" stroke="#f5f1e8" strokeWidth={k.i % 3 === 0 ? 1.1 : 0.7}
+            strokeOpacity={k.i % 3 === 0 ? 0.16 : 0.08}
+            initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 2.4, delay: 0.15 + k.i * 0.09, ease: [0.4, 0, 0.2, 1] }} />
+        ))}
+      </svg>
+      <svg className="absolute inset-0 size-full opacity-[0.07] mix-blend-overlay">
+        <filter id="butir"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" /></filter>
+        <rect width="100%" height="100%" filter="url(#butir)" />
+      </svg>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Panel kiri: judul editorial + tumpukan kartu pratinjau aplikasi.    */
+/* ------------------------------------------------------------------ */
+const APLIKASI = [
+  { nama: 'Auto POK', ket: 'Anggaran & revisi', satker: 3 },
+  { nama: 'Seemitra Lite', ket: 'Administrasi mitra', satker: 5 },
+];
+
+function PanelSambutan() {
   const mx = useMotionValue(0); const my = useMotionValue(0);
-  const rx = useSpring(useTransform(my, [-1, 1], [10, -10]), { stiffness: 60, damping: 16 });
-  const ry = useSpring(useTransform(mx, [-1, 1], [-12, 12]), { stiffness: 60, damping: 16 });
+  const x = useSpring(useTransform(mx, [-1, 1], [-6, 6]), { stiffness: 50, damping: 20 });
+  const y = useSpring(useTransform(my, [-1, 1], [-5, 5]), { stiffness: 50, damping: 20 });
   useEffect(() => {
     const h = (e: PointerEvent) => { mx.set((e.clientX / window.innerWidth) * 2 - 1); my.set((e.clientY / window.innerHeight) * 2 - 1); };
     window.addEventListener('pointermove', h); return () => window.removeEventListener('pointermove', h);
   }, [mx, my]);
-  const R = 150;
-  return (
-    <motion.div style={{ rotateX: rx, rotateY: ry, transformPerspective: 1100 }} className="relative size-[420px]">
-      <svg viewBox="-210 -210 420 420" className="absolute inset-0 size-full overflow-visible">
-        {/* cincin orbit */}
-        {[R, R * 0.62, R * 1.28].map((r, i) => (
-          <motion.circle key={r} r={r} fill="none" stroke="#f5f1e8" strokeOpacity={i === 0 ? 0.22 : 0.08} strokeDasharray={i === 0 ? '2 6' : '1 10'}
-            initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, rotate: i % 2 ? -360 : 360 }}
-            transition={{ scale: { delay: 0.1 * i, duration: 0.8 }, opacity: { delay: 0.1 * i }, rotate: { duration: 90 + i * 30, repeat: Infinity, ease: 'linear' } }} />
-        ))}
-        {/* sapuan radar */}
-        <motion.g animate={{ rotate: 360 }} transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}>
-          <path d={`M0 0 L${R * 1.28} 0 A${R * 1.28} ${R * 1.28} 0 0 0 ${R * 1.28 * Math.cos(-0.5)} ${R * 1.28 * Math.sin(-0.5)} Z`} fill="url(#sapuan)" />
-        </motion.g>
-        <defs>
-          <radialGradient id="sapuan" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform={`scale(${R * 1.28})`}>
-            <stop offset="0" stopColor="#d9a441" stopOpacity="0.28" /><stop offset="1" stopColor="#d9a441" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {/* jalur & sinyal */}
-        {SIMPUL.map((s, i) => {
-          const x = Math.cos((s.sudut * Math.PI) / 180) * R; const y = Math.sin((s.sudut * Math.PI) / 180) * R;
-          return (
-            <g key={s.label}>
-              <motion.line x1={0} y1={0} x2={x} y2={y} stroke="#f5f1e8" strokeOpacity={0.35} strokeWidth={1.4} strokeDasharray="4 6"
-                initial={{ pathLength: 0 }} animate={{ pathLength: 1, strokeDashoffset: [0, -40] }}
-                transition={{ pathLength: { delay: 0.5 + i * 0.12, duration: 0.6 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: 'linear' } }} />
-              <motion.circle r={3.5} fill={s.warna}
-                initial={{ cx: 0, cy: 0, opacity: 0 }} animate={{ cx: [0, x], cy: [0, y], opacity: [0, 1, 1, 0] }}
-                transition={{ delay: 1.2 + i * 0.45, duration: 1.4, repeat: Infinity, repeatDelay: 1.6, ease: 'easeInOut' }} />
-            </g>
-          );
-        })}
-      </svg>
-      {/* simpul aplikasi */}
-      {SIMPUL.map((s, i) => {
-        const x = Math.cos((s.sudut * Math.PI) / 180) * R; const y = Math.sin((s.sudut * Math.PI) / 180) * R;
-        return (
-          <motion.div key={s.label} className="absolute top-1/2 left-1/2" style={{ x: x - 30, y: y - 30 }}
-            initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.7 + i * 0.12, type: 'spring', stiffness: 260, damping: 16 }}>
-            <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 3 + i * 0.4, repeat: Infinity, ease: 'easeInOut' }}
-              className="grid size-[60px] place-items-center rounded-2xl border border-kertas/20 bg-kertas/10 text-[12px] font-bold text-kertas backdrop-blur-sm">
-              <span style={{ color: s.warna }}>{s.label}</span>
-            </motion.div>
-          </motion.div>
-        );
-      })}
-      {/* hub */}
-      <motion.div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 180, damping: 14, delay: 0.2 }}>
-        <motion.span className="absolute inset-0 rounded-[28px] border-2 border-kuningan" animate={{ scale: [1, 1.6], opacity: [0.6, 0] }} transition={{ duration: 2.2, repeat: Infinity }} />
-        <div className="grid size-24 place-items-center rounded-[28px] bg-kertas text-hutan shadow-[0_20px_60px_-10px_rgb(0_0_0/0.5)]"><Logo className="size-12" /></div>
-      </motion.div>
-    </motion.div>
-  );
-}
+  const naik = (d: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] as const } });
 
-/** Latar hijau berpola titik-titik jaringan yang bergerak pelan */
-export function LatarJaringan() {
-  return (<>
-    <motion.div aria-hidden className="absolute inset-[-10%] opacity-[0.12]" animate={{ x: [0, 24], y: [0, 24] }} transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
-      style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, #f5f1e8 1.2px, transparent 0)', backgroundSize: '24px 24px' }} />
-    <motion.div className="absolute -top-40 -right-40 size-[520px] rounded-full bg-kuningan/20 blur-3xl" animate={{ scale: [1, 1.15, 1], y: [0, 40, 0] }} transition={{ duration: 14, repeat: Infinity }} />
-    <motion.div className="absolute -bottom-48 -left-32 size-[560px] rounded-full bg-[#3c7a63]/50 blur-3xl" animate={{ scale: [1.1, 1, 1.1], x: [0, 40, 0] }} transition={{ duration: 16, repeat: Infinity }} />
-  </>);
+  return (
+    <div className="max-w-[480px] text-kertas">
+      <motion.div {...naik(0.2)} className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] text-kuningan-muda/80 uppercase">
+        <span className="h-px w-8 bg-kuningan" /> Pusat kendali
+      </motion.div>
+      <motion.h1 {...naik(0.32)} className="mt-5 font-display text-[52px] leading-[1.02] font-medium tracking-[-0.02em]">
+        Satu pintu,<br /><span className="text-[#e3bf72] italic">semua satker</span><br />tertata rapi.
+      </motion.h1>
+      <motion.p {...naik(0.45)} className="mt-5 max-w-sm text-[15px] leading-relaxed text-kertas/70">
+        Atur satker, akun, dan akses di seluruh aplikasi Anda dari satu tempat.
+      </motion.p>
+
+      <motion.div style={{ x, y }} className="relative mt-10 h-[210px]">
+        {APLIKASI.map((a, i) => (
+          <motion.div key={a.nama}
+            initial={{ opacity: 0, y: 30, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: i ? 1.5 : -1.5 }}
+            transition={{ delay: 0.6 + i * 0.15, type: 'spring', stiffness: 120, damping: 18 }}
+            style={{ left: i * 120, top: i * 96, zIndex: 2 - i }}
+            className="absolute w-[300px] rounded-2xl border border-kertas/15 bg-[#2a5546]/90 p-4 shadow-[0_24px_50px_-20px_rgb(0_0_0/0.5)] backdrop-blur-md">
+            <div className="flex items-center gap-3">
+              <div className="grid size-10 place-items-center rounded-xl bg-kertas/90 font-display text-lg font-semibold text-hutan">{a.nama[0]}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-semibold">{a.nama}</div>
+                <div className="text-[12px] text-kertas/60">{a.ket}</div>
+              </div>
+              <span className="flex items-center gap-1.5 rounded-full bg-[#8fc7a8]/15 px-2 py-0.5 text-[11px] font-medium text-[#a9d8bd]">
+                <span className="size-1.5 rounded-full bg-[#8fc7a8]" />Terhubung
+              </span>
+            </div>
+            <div className="mt-3.5 flex gap-1.5">
+              {Array.from({ length: 6 }).map((_, j) => (
+                <motion.span key={j} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1 + i * 0.15 + j * 0.05, duration: 0.4 }}
+                  className={cx('h-1.5 flex-1 origin-left rounded-full', j < a.satker ? 'bg-kuningan/80' : 'bg-kertas/15')} />
+              ))}
+            </div>
+          </motion.div>
+        ))}
+      </motion.div>
+
+      <motion.div {...naik(1.1)} className="mt-6 flex gap-8 border-t border-kertas/10 pt-5 text-[12px] text-kertas/55">
+        {['Satker', 'Akun', 'Akses'].map((t, i) => (
+          <div key={t}><span className="mr-2 font-display text-kuningan-muda/70 italic">0{i + 1}</span>{t}</div>
+        ))}
+      </motion.div>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -159,11 +178,8 @@ export default function Masuk() {
     <div className="relative min-h-svh overflow-hidden bg-hutan">
       <LatarJaringan />
       <div className="relative mx-auto grid min-h-svh max-w-6xl items-center gap-10 px-5 py-10 lg:grid-cols-[1.05fr_1fr] lg:px-10">
-        <div className="hidden flex-col items-center gap-6 lg:flex">
-          <PusatKendali />
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="max-w-sm text-center text-sm leading-relaxed text-kertas/75">
-            Satu tempat untuk mengatur satker, akun, dan akses di seluruh aplikasi Anda.
-          </motion.p>
+        <div className="hidden lg:block">
+          <PanelSambutan />
         </div>
 
         <motion.div key={goyang} animate={goyang ? { x: [0, -12, 10, -6, 4, 0] } : {}} transition={{ duration: 0.45 }} className="mx-auto w-full max-w-[420px]">
