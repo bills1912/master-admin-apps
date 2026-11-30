@@ -1,6 +1,6 @@
 {
   "name": "master-admin-apps",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Master Admin: satu pusat kendali untuk seluruh aplikasi web (Auto POK, Seemitra Lite, dst.) — satker, pengguna, riwayat, dan masuk sekali (SSO).",
   "scripts": {

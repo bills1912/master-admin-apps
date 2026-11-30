@@ -60,8 +60,23 @@ async function cek(a: BarisAplikasi) {
   }
 }
 
+/**
+ * Segarkan info (status, versi, jumlah pengguna, fitur) aplikasi yang terakhir dicek lebih dari 5 menit lalu.
+ * Dipanggil berkala dari index.ts dan saat daftar aplikasi dibuka, sehingga versi baru langsung terlihat tanpa menekan "Periksa".
+ */
+let penyegaran: Promise<void> | null = null;
+export function segarkanBasi(): Promise<void> {
+  penyegaran ??= (async () => {
+    const basi = await q<BarisAplikasi>(`SELECT * FROM aplikasi WHERE aktif AND (dicek_pada IS NULL OR dicek_pada < now() - interval '5 minutes')`);
+    await Promise.all(basi.map(cek));
+  })().catch(() => undefined).finally(() => { penyegaran = null; });
+  return penyegaran;
+}
+
 /* ---------- Daftar & ringkasan ---------- */
 r.get('/', async (_req, res) => {
+  // tunggu penyegaran paling lama 4 detik agar daftar tetap cepat terbuka
+  await Promise.race([segarkanBasi(), new Promise((s) => setTimeout(s, 4000))]);
   res.json((await q<BarisAplikasi>('SELECT * FROM aplikasi ORDER BY urutan, id')).map(tampil));
 });
 
