@@ -267,7 +267,7 @@ r.get('/:id/pengguna', h(async (req, res) => {
 r.post('/:id/pengguna', h(async (req, res) => {
   const a = await ambil(req);
   if (multiSatker(a)) return res.status(400).json({ pesan: 'Aplikasi ini memakai satker.' });
-  const p = z.object({ username: z.string().trim().max(30).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/) }).strict().safeParse(req.body);
+  const p = z.object({ username: z.string().trim().max(120).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/) }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
   const hasil = await ke(a, 'POST', '/api/master/pengguna', p.data);
   await catat(req, 'tambah_pengguna', a.nama, { peran: p.data.peran, nama: p.data.nama });
@@ -286,6 +286,13 @@ r.post('/:id/undangan/batal', h(async (req, res) => {
 r.get('/:id/statistik', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'statistik');
   res.json(multiSatker(a) ? { kartu: [] } : await ke(a, 'GET', '/api/master/statistik'));
+}));
+
+/* ---------- Pantauan trafik & kesehatan fitur (mis. backend aplikasi seluler) ---------- */
+r.get('/:id/pantauan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'pantauan');
+  const jam = Math.min(720, Math.max(1, Number(req.query.jam) || 24));
+  res.json(await ke(a, 'GET', `/api/master/pantauan?jam=${jam}`));
 }));
 
 /* ---------- Riwayat, catatan masuk, sesi aktif ---------- */

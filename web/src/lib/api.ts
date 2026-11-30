@@ -59,10 +59,24 @@ export interface InfoApp {
   multiSatker?: boolean;
   /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, kunci-integrasi, sso-pengguna, batal-undangan, progres */
   fitur?: string[];
+  /** 'seluler' = backend aplikasi seluler */
+  jenis?: 'web' | 'seluler';
+  /** isian identitas akun saat membuat pengguna (bawaan: username) */
+  isianAkun?: { label: string; bantuan?: string; jenis?: 'email' | 'teks' };
+  logo?: string;
 }
 export interface Aplikasi {
   id: number; nama: string; url: string; sidik: string; warna: string; urutan: number; aktif: boolean;
   info: InfoApp | null; status: 'ok' | 'galat' | 'belum'; pesanStatus: string | null; dicekPada: string | null;
+}
+export interface PantauanApp {
+  jam: number; satuan: 'jam' | 'hari'; ringkasan: Angka[];
+  kesehatan: { nama: string; status: 'baik' | 'lambat' | 'gangguan'; keterangan: string }[];
+  seri: { waktu: string; permintaan: number; galat: number }[];
+  fitur: { kode: string; nama: string; permintaan: number; galat: number; tidakDitemukan: number; ditolak: number; rataMs: number; maksMs: number; lambat: number; status: 'sehat' | 'lambat' | 'bermasalah' | 'sepi'; catatan: string }[];
+  platform: { nama: string; permintaan: number }[]; versiKlien: { nama: string; permintaan: number }[];
+  galatTerakhir: { waktu: string; metode: string; path: string; status: number; fitur: string; pesan?: string; ms?: number }[];
+  aktifSejak: string;
 }
 export interface Angka { label: string; nilai: number | string; peringatan?: boolean }
 export interface SatkerApp { id: number; kode: string; kodeBps?: string; nama: string; aktif: boolean; jumlahPengguna: number; versiBerlaku?: string | null; ringkas?: string; aktivitasTerakhir?: string | null; dibuatPada?: string; angka?: Angka[] }

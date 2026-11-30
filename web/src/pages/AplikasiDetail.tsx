@@ -9,11 +9,11 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, MonitorSmartphone,
-  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
+  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, MonitorSmartphone,
+  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
-  api, pakaiSatker, punya, type Aplikasi, type Angka, type IsianPengaturan, type KunciApp, type LogMasukApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
+  api, pakaiSatker, punya, type Aplikasi, type Angka, type IsianPengaturan, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
 } from '../lib/api';
 import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
@@ -22,9 +22,10 @@ import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 
-type Tab = 'ringkasan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
+  pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
   satker: { label: 'Satker & pengguna', ikon: <Building2 className="size-4" /> },
   pengguna: { label: 'Pengguna', ikon: <Users className="size-4" /> },
   sesi: { label: 'Sesi aktif', ikon: <MonitorSmartphone className="size-4" /> },
@@ -40,6 +41,8 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
 function perangkat(ua?: string | null) {
   const u = ua ?? '';
   if (!u) return '—';
+  if (/^Aplikasi seluler/.test(u)) return u.split(' · ')[0];
+  if (/^Dart\//.test(u)) return 'Aplikasi seluler';
   if (!/Mozilla|Opera/.test(u)) return u.slice(0, 40);
   const b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'Peramban';
   const os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
@@ -53,13 +56,13 @@ export function DetailAplikasi() {
   const { beri } = useNotif();
   const daftar = useQuery({ queryKey: ['aplikasi'], queryFn: () => api<Aplikasi[]>('/aplikasi') });
   const a = daftar.data?.find((x) => x.id === Number(id));
-  const [tab, setTab] = useState<Tab>('ringkasan');
+  const [tab, setTab] = useState<Tab>(() => { const t = sessionStorage.getItem('ma-tab-awal'); sessionStorage.removeItem('ma-tab-awal'); return (t as Tab) || 'ringkasan'; });
   const cek = useMutation({ mutationFn: () => api<{ ok: boolean; pesan?: string }>(`/aplikasi/${id}/cek`, { method: 'POST' }),
     onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['aplikasi'] }); beri(r.ok ? 'Sambungan normal.' : r.pesan ?? 'Gagal', r.ok ? 'ok' : 'galat'); } });
 
   const tabs = useMemo<Tab[]>(() => {
     if (!a) return [];
-    const t: Tab[] = ['ringkasan', pakaiSatker(a) ? 'satker' : 'pengguna'];
+    const t: Tab[] = ['ringkasan', ...(punya(a, 'pantauan') ? ['pantauan' as Tab] : []), pakaiSatker(a) ? 'satker' : 'pengguna'];
     if (punya(a, 'sesi')) t.push('sesi');
     if (punya(a, 'log-masuk')) t.push('masuk');
     if (punya(a, 'riwayat')) t.push('riwayat');
@@ -77,12 +80,12 @@ export function DetailAplikasi() {
   return (
     <>
       <Link to="/aplikasi" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-tinta-2 hover:text-hutan"><ArrowLeft className="size-4" />Aplikasi</Link>
-      <Judul judul={<span className="flex flex-wrap items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}<ChipVersiAplikasi a={a} className="text-[12px]" /></span>}
+      <Judul judul={<span className="flex flex-wrap items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}<ChipVersiAplikasi a={a} className="text-[12px]" />{a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}</span>}
         sub={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           <a href={a.url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{a.url.replace(/^https?:\/\//, '')}</a><span className="hidden sm:inline">· dicek {tanggal(a.dicekPada, true)}</span></span>}
         aksi={<>
           <Tombol varian="kedua" ikon={<RefreshCw className={cx('size-4', cek.isPending && 'animate-spin')} />} onClick={() => cek.mutate()} disabled={cek.isPending}>Periksa</Tombol>
-          {!pakaiSatker(a) && <TombolBuka a={a} disabled={!siap}>Buka</TombolBuka>}
+          {!pakaiSatker(a) && a.info?.jenis !== 'seluler' && <TombolBuka a={a} disabled={!siap}>Buka</TombolBuka>}
         </>} />
       {a.status === 'galat' && <div className="mb-5 rounded-2xl bg-bata-muda px-4 py-3 text-sm text-bata">{a.pesanStatus}</div>}
 
@@ -102,6 +105,7 @@ export function DetailAplikasi() {
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>
           {tab !== 'sambungan' && !siap ? <Kartu className="p-8 text-center text-sm text-tinta-2">Sambungan sedang bermasalah atau nonaktif. Periksa tab Sambungan.</Kartu> : <>
             {tab === 'ringkasan' && <TabRingkasan a={a} pindah={setTab} />}
+            {tab === 'pantauan' && <TabPantauan a={a} />}
             {tab === 'satker' && <TabSatker a={a} />}
             {tab === 'pengguna' && <Kartu className="p-4 sm:p-6"><IsiPengguna a={a} satker={null} /></Kartu>}
             {tab === 'sesi' && <TabSesi a={a} />}
@@ -261,6 +265,137 @@ function TabRingkasan({ a, pindah }: { a: Aplikasi; pindah: (t: Tab) => void }) 
   );
 }
 
+/* ===================== Pantauan (trafik, penggunaan, kesehatan fitur) ===================== */
+const WARNA_STATUS: Record<string, 'hijau' | 'emas' | 'merah' | 'abu'> = { sehat: 'hijau', baik: 'hijau', lambat: 'emas', bermasalah: 'merah', gangguan: 'merah', sepi: 'abu' };
+const NAMA_STATUS: Record<string, string> = { sehat: 'Sehat', baik: 'Baik', lambat: 'Lambat', bermasalah: 'Bermasalah', gangguan: 'Gangguan', sepi: 'Sepi' };
+
+function GrafikTrafik({ seri, satuan }: { seri: PantauanApp['seri']; satuan: 'jam' | 'hari' }) {
+  const [sorot, setSorot] = useState<number | null>(null);
+  const maks = Math.max(1, ...seri.map((x) => x.permintaan));
+  const W = 720, H = 180, kiri = 34, bawah = 22, lebar = (W - kiri) / Math.max(1, seri.length);
+  const label = (iso: string) => { const d = new Date(iso); return satuan === 'jam' ? `${String(d.getHours()).padStart(2, '0')}.00` : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); };
+  const langkahLabel = Math.max(1, Math.ceil(seri.length / 8));
+  const x = sorot !== null ? seri[sorot] : null;
+  return (
+    <div className="relative">
+      <div className="-mx-1 overflow-x-auto px-1">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-48 w-full min-w-[560px]" role="img" aria-label="Grafik permintaan dan galat">
+        {[0, 0.5, 1].map((t) => (
+          <g key={t}>
+            <line x1={kiri} x2={W} y1={(H - bawah) * (1 - t) + 4} y2={(H - bawah) * (1 - t) + 4} stroke="var(--color-garis)" strokeDasharray={t ? '3 4' : undefined} />
+            <text x={kiri - 6} y={(H - bawah) * (1 - t) + 8} textAnchor="end" fontSize="10" fill="var(--color-tinta-2)">{Math.round(maks * t)}</text>
+          </g>
+        ))}
+        {seri.map((s, i) => {
+          const h = ((H - bawah - 8) * s.permintaan) / maks, hg = ((H - bawah - 8) * s.galat) / maks;
+          const bx = kiri + i * lebar + lebar * 0.15, bw = Math.max(1.5, lebar * 0.7), dasar = H - bawah + 4;
+          return (
+            <g key={s.waktu} onMouseEnter={() => setSorot(i)} onMouseLeave={() => setSorot(null)} onClick={() => setSorot(i)}>
+              <rect x={kiri + i * lebar} y={0} width={lebar} height={H} fill="transparent" />
+              <motion.rect initial={{ height: 0, y: dasar }} animate={{ height: h, y: dasar - h }} transition={{ delay: i * 0.012, type: 'spring', stiffness: 220, damping: 26 }}
+                x={bx} width={bw} rx={Math.min(3, bw / 2)} fill={sorot === i ? 'var(--color-hutan-2)' : 'var(--color-hutan)'} opacity={sorot === null || sorot === i ? 1 : 0.55} />
+              {s.galat > 0 && <rect x={bx} y={dasar - hg} width={bw} height={hg} rx={Math.min(3, bw / 2)} fill="var(--color-bata)" />}
+              {i % langkahLabel === 0 && <text x={bx + bw / 2} y={H - 4} textAnchor="middle" fontSize="10" fill="var(--color-tinta-2)">{label(s.waktu)}</text>}
+            </g>
+          );
+        })}
+      </svg>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-tinta-2">
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-hutan" />Permintaan</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-bata" />Galat server</span>
+        {x && <span className="ml-auto font-medium text-tinta">{label(x.waktu)} · {x.permintaan} permintaan{x.galat ? ` · ${x.galat} galat` : ''}</span>}
+      </div>
+    </div>
+  );
+}
+
+function BatangBagian({ judul, data }: { judul: string; data: { nama: string; permintaan: number }[] }) {
+  const total = data.reduce((t, x) => t + x.permintaan, 0);
+  return (
+    <Kartu className="p-5">
+      <h3 className="mb-3 font-display text-lg font-semibold">{judul}</h3>
+      {total ? <ul className="space-y-2.5">{data.map((x, i) => {
+        const p = (x.permintaan / total) * 100;
+        return (
+          <li key={x.nama} className="text-sm">
+            <div className="flex justify-between gap-3"><span className="font-medium">{x.nama}</span><span className="text-tinta-2 angka">{x.permintaan} · {p.toFixed(0)}%</span></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-kertas-2"><motion.div initial={{ width: 0 }} animate={{ width: `${p}%` }} transition={{ delay: i * 0.05, type: 'spring', stiffness: 160, damping: 24 }} className="h-full rounded-full bg-hutan" /></div>
+          </li>
+        );
+      })}</ul> : <p className="text-sm text-tinta-2">Belum ada data.</p>}
+    </Kartu>
+  );
+}
+
+function TabPantauan({ a }: { a: Aplikasi }) {
+  const [jam, setJam] = useState(24);
+  const q = useQuery({ queryKey: ['pantauan', a.id, jam], refetchInterval: 60_000, queryFn: () => api<PantauanApp>(`/aplikasi/${a.id}/pantauan?jam=${jam}`) });
+  const d = q.data;
+  const durasi = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} dtk` : `${ms} ms`);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        {[{ n: 1, l: '1 jam' }, { n: 24, l: '24 jam' }, { n: 168, l: '7 hari' }, { n: 720, l: '30 hari' }].map((o) => (
+          <button key={o.n} onClick={() => setJam(o.n)} className={cx('relative rounded-xl px-3 py-1.5 text-sm font-medium transition', jam === o.n ? 'text-kertas' : 'text-tinta-2 hover:bg-kertas-2')}>
+            {jam === o.n && <motion.span layoutId="rentang-pantauan" className="absolute inset-0 rounded-xl bg-hutan" transition={{ type: 'spring', stiffness: 450, damping: 34 }} />}
+            <span className="relative">{o.l}</span>
+          </button>
+        ))}
+        <Tombol kecil varian="hantu" className="ml-auto" ikon={<RefreshCw className={cx('size-3.5', q.isFetching && 'animate-spin')} />} onClick={() => q.refetch()}>Segarkan</Tombol>
+      </div>
+      {q.isLoading ? <Memuat /> : q.isError ? <Kartu className="p-6 text-sm text-bata">{(q.error as Error).message}</Kartu> : d && <>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {d.ringkasan.map((k, i) => <KartuAngka key={k.label} i={i} label={k.label} nilai={k.nilai} peringatan={k.peringatan} />)}
+        </div>
+        <Kartu className="p-5">
+          <h3 className="mb-2 font-display text-lg font-semibold">Trafik per {d.satuan}</h3>
+          <GrafikTrafik seri={d.seri} satuan={d.satuan} />
+        </Kartu>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Kartu className="p-5 lg:col-span-2">
+            <h3 className="mb-3 font-display text-lg font-semibold">Kesehatan fitur</h3>
+            <DaftarResponsif baris={d.fitur} kunci={(f) => f.kode} kosong="Belum ada permintaan pada rentang ini."
+              kolom={[
+                { judul: 'Fitur', utama: true, isi: (f) => <span><b>{f.nama}</b><div className="text-xs font-normal text-tinta-2">{f.catatan}</div></span> },
+                { judul: 'Status', isi: (f) => <Lencana warna={WARNA_STATUS[f.status] ?? 'abu'}>{NAMA_STATUS[f.status] ?? f.status}</Lencana> },
+                { judul: 'Permintaan', isi: (f) => <span className="angka">{f.permintaan}</span> },
+                { judul: 'Galat / 404', isi: (f) => <span className={cx('angka', (f.galat > 0 || f.tidakDitemukan > 0) && 'text-bata')}>{f.galat} / {f.tidakDitemukan}</span> },
+                { judul: 'Rata-rata', isi: (f) => <span className="angka text-tinta-2">{durasi(f.rataMs)}</span> },
+              ]} />
+          </Kartu>
+          <div className="space-y-5">
+            <Kartu className="p-5">
+              <h3 className="mb-3 font-display text-lg font-semibold">Komponen</h3>
+              <ul className="space-y-2">{d.kesehatan.map((k, i) => (
+                <motion.li key={k.nama} {...urut(i)} className="flex items-start justify-between gap-3 text-sm">
+                  <span><b>{k.nama}</b><div className="text-xs text-tinta-2">{k.keterangan}</div></span>
+                  <Lencana warna={WARNA_STATUS[k.status] ?? 'abu'}>{NAMA_STATUS[k.status] ?? k.status}</Lencana>
+                </motion.li>
+              ))}</ul>
+            </Kartu>
+            <BatangBagian judul="Platform" data={d.platform} />
+            {d.versiKlien.length > 0 && <BatangBagian judul="Versi aplikasi di lapangan" data={d.versiKlien} />}
+          </div>
+        </div>
+        <Kartu className="p-5">
+          <h3 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><AlertTriangle className="size-5 text-bata" />Galat terbaru</h3>
+          {d.galatTerakhir.length ? (
+            <ul className="divide-y divide-garis/60 text-sm">{d.galatTerakhir.slice(0, 15).map((g, i) => (
+              <li key={`${g.waktu}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
+                <span className="min-w-0"><Lencana warna={g.status >= 500 ? 'merah' : 'emas'}>{g.status}</Lencana> <code className="text-xs break-all">{g.metode} {g.path}</code>
+                  <span className="text-xs text-tinta-2"> · {g.fitur}{g.pesan ? ` · ${g.pesan}` : ''}</span></span>
+                <span className="text-xs whitespace-nowrap text-tinta-2">{tanggal(g.waktu, true)}</span>
+              </li>
+            ))}</ul>
+          ) : <p className="flex items-center gap-2 text-sm text-daun"><CheckCircle2 className="size-4" />Tidak ada galat tercatat.</p>}
+          <p className="mt-3 text-xs text-tinta-2">Pemantauan berjalan sejak {tanggal(d.aktifSejak, true)} (server terakhir dinyalakan). Data per jam disimpan 35 hari; isi permintaan tidak pernah disimpan.</p>
+        </Kartu>
+      </>}
+    </div>
+  );
+}
+
 /* ===================== Satker ===================== */
 function TabSatker({ a }: { a: Aplikasi }) {
   const qc = useQueryClient();
@@ -382,13 +517,14 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
   const [baru, setBaru] = useState({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin' });
   const [rahasia, setRahasia] = useState<{ judul: string; nilai: string; ket: string } | null>(null);
   const viaUndangan = a.info?.caraBuatPengguna === 'undangan';
+  const akun = a.info?.isianAkun;
   const sso = punya(a, 'sso-pengguna');
   const segar = () => { qc.invalidateQueries({ queryKey: kunci }); qc.invalidateQueries({ queryKey: ['satker', a.id] }); qc.invalidateQueries({ queryKey: ['statistik', a.id] }); };
   const tambah = useMutation({
     mutationFn: () => api<{ passwordSementara?: string; tautanUndangan?: string; berlakuJam?: number }>(dasar, { body: baru }),
     onSuccess: (r) => {
       segar(); setForm(false);
-      if (r.passwordSementara) setRahasia({ judul: 'Password sementara', nilai: r.passwordSementara, ket: `Berikan ke ${baru.nama} (username ${baru.username}) secara langsung. Wajib diganti saat login pertama.` });
+      if (r.passwordSementara) setRahasia({ judul: 'Password sementara', nilai: r.passwordSementara, ket: `Berikan ke ${baru.nama} (${akun?.label?.toLowerCase() ?? 'username'} ${baru.username}) secara langsung.${akun?.jenis === 'email' ? '' : ' Wajib diganti saat login pertama.'}` });
       else if (r.tautanUndangan) setRahasia({ judul: 'Tautan undangan', nilai: r.tautanUndangan, ket: `Kirim tautan ini ke ${baru.nama}. Ia akan membuat kata sandinya sendiri. Berlaku ${r.berlakuJam ?? 72} jam.` });
       setBaru({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin' });
     },
@@ -426,8 +562,9 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
             <div className="space-y-3 rounded-2xl border border-garis p-4">
               <Isian label="Nama lengkap" value={baru.nama} onChange={(e) => setBaru({ ...baru, nama: e.target.value })} maxLength={100} autoFocus />
               {(!viaUndangan || a.info?.aplikasi === 'seemitra-lite') && (
-                <Isian label={viaUndangan ? 'Username (opsional)' : 'Username'} value={baru.username} onChange={(e) => setBaru({ ...baru, username: e.target.value.toLowerCase() })} maxLength={30}
-                  bantuan={viaUndangan ? 'Kosongkan bila username dipilih sendiri saat mendaftar.' : 'Huruf kecil, angka, titik, strip. Berlaku untuk semua satker.'} />
+                <Isian label={akun?.label ?? (viaUndangan ? 'Username (opsional)' : 'Username')} value={baru.username} onChange={(e) => setBaru({ ...baru, username: e.target.value.toLowerCase().trim() })}
+                  maxLength={akun?.jenis === 'email' ? 120 : 30} type={akun?.jenis === 'email' ? 'email' : 'text'} inputMode={akun?.jenis === 'email' ? 'email' : undefined}
+                  bantuan={akun?.bantuan ?? (viaUndangan ? 'Kosongkan bila username dipilih sendiri saat mendaftar.' : 'Huruf kecil, angka, titik, strip. Berlaku untuk semua satker.')} />
               )}
               {peran.length > 1 && <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru({ ...baru, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
               <div className="flex justify-end gap-2 pt-1">
