@@ -1,0 +1,56 @@
+# Master Admin
+
+Satu pusat kendali untuk seluruh aplikasi web saya. Dari sini akun **master** bisa:
+
+- melihat status semua aplikasi yang tersambung (Auto POK, Seemitra Lite, dan aplikasi lain yang memakai protokol yang sama);
+- menambah, mengubah nama, dan menonaktifkan **satker** di tiap aplikasi — atau menambah satu satker ke semua aplikasi sekaligus (*Satker serentak*);
+- menambah pengguna, mengganti peran, mereset password, dan menonaktifkan pengguna per satker;
+- membaca riwayat aktivitas setiap aplikasi;
+- **masuk sekali** (SSO): tombol *Buka* langsung membuka aplikasi tujuan sebagai master, tanpa login ulang.
+
+Dibuat dengan React 19 + TypeScript (Vite, Tailwind v4, motion) di sisi tampilan dan Express 5 + PostgreSQL di sisi server.
+
+## Cara kerjanya (singkat)
+
+```
+ [Master Admin] --(permintaan bertanda HMAC-SHA256)--> [Auto POK]     /api/master/*
+                \--------------------------------------> [Seemitra Lite] /api/master/*
+```
+
+Setiap aplikasi punya variabel `MASTER_API_SECRET`. Nilai yang sama disimpan di Master Admin
+(dienkripsi AES-256-GCM dengan `KUNCI_ENKRIPSI`). Setiap permintaan ditandatangani, berlaku 5 menit,
+dan nonce-nya hanya bisa dipakai sekali — jadi tidak bisa diputar ulang.
+
+SSO: Master Admin meminta token sekali pakai (berlaku 60 detik) ke aplikasi, lalu membuka
+`https://aplikasi/api/sso/<token>` di tab baru. Aplikasi membuat sesi master dan menghapus token.
+
+## Variabel (Railway → Variables)
+
+| Nama | Wajib | Keterangan |
+|---|---|---|
+| `DATABASE_URL` | ya | Dari layanan PostgreSQL Railway: `${{Postgres.DATABASE_URL}}` |
+| `NODE_ENV` | ya | `production` |
+| `KUNCI_ENKRIPSI` | ya | 64 karakter hex. **Jangan diganti** setelah aplikasi tersambung — rahasia yang tersimpan tidak bisa dibuka lagi |
+| `ADMIN_USERNAME` | tidak | Username akun master pertama (bawaan `master`) |
+| `ADMIN_PASSWORD` | tidak | Kosongkan → password acak ditulis di log saat pertama jalan |
+| `RESET_ADMIN_PASSWORD` | tidak | Isi sementara untuk reset darurat password master, lalu hapus |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | tidak | Cloudflare Turnstile. Kosong → CAPTCHA gambar bawaan |
+| `SESSION_IDLE_MINUTES` | tidak | Bawaan 20 menit |
+| `SESSION_MAX_HOURS` | tidak | Bawaan 8 jam |
+
+Di setiap aplikasi yang ingin dikendalikan, isi `MASTER_API_SECRET` (minimal 32 karakter acak)
+dan — untuk Auto POK — `PUBLIC_URL` bila domainnya bukan domain Railway bawaan.
+
+## Menjalankan di komputer sendiri
+
+```bash
+npm run pasang
+DATABASE_URL=postgres://... npm run dev:server   # terminal 1
+npm run dev:web                                  # terminal 2 → http://localhost:5173
+npm test                                         # uji API (butuh DATABASE_URL ke database uji)
+```
+
+Panduan perawatan untuk non-IT: [PANDUAN-PEMELIHARAAN.md](PANDUAN-PEMELIHARAAN.md).
+
+---
+© 2026 Bill Van Ricardo Zalukhu · github.com/bills1912

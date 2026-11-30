@@ -1,0 +1,146 @@
+/**
+ * Uji fungsi + keamanan Master Admin. Jalankan: DATABASE_URL=<db uji kosong> npm test
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import express from 'express';
+import request from 'supertest';
+import * as OTPAuth from 'otpauth';
+
+process.env.NODE_ENV = 'test';
+process.env.ADMIN_PASSWORD = 'MasterAwal12345';
+process.env.LOGIN_RATE_LIMIT = '50';
+const { buatApp } = await import('../src/index.js');
+const { migrate } = await import('../src/migrate.js');
+const { pool } = await import('../src/db.js');
+const { __jawabanUji } = await import('../src/lib/captcha.js');
+await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+await migrate();
+const app = buatApp();
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const ag = () => request.agent(app).set('User-Agent', UA).set('Host', '127.0.0.1').set('Origin', 'http://127.0.0.1');
+
+/* ---------- Aplikasi tiruan yang memeriksa tanda tangan seperti Auto POK / Seemitra ---------- */
+const RAHASIA = 'rahasia-aplikasi-tiruan-minimal-32-karakter!!';
+const diterima: { method: string; path: string; body: any }[] = [];
+const tiruan = express();
+tiruan.use(express.raw({ type: '*/*' }));
+tiruan.use((req, res, next) => {
+  const isi = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const harap = crypto.createHmac('sha256', RAHASIA).update(`${req.method}\n${req.originalUrl}\n${req.get('x-master-waktu')}\n${req.get('x-master-nonce')}\n${crypto.createHash('sha256').update(isi).digest('hex')}`).digest('hex');
+  if (harap !== req.get('x-master-tanda')) return res.status(401).json({ pesan: 'tanda salah' });
+  diterima.push({ method: req.method, path: req.originalUrl, body: isi.length ? JSON.parse(isi.toString()) : null });
+  next();
+});
+tiruan.get('/api/master/info', (_q, r) => r.json({ aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2 }));
+tiruan.get('/api/master/satker', (_q, r) => r.json([{ id: 1, kode: '673517', kodeBps: '1220', nama: 'Satker Uji', aktif: true, jumlahPengguna: 2 }]));
+tiruan.post('/api/master/satker', (_q, r) => r.json({ id: 2 }));
+tiruan.post('/api/master/sso', (_q, r) => r.json({ url: 'http://evil.example/curi' }));
+const server = tiruan.listen(0);
+const alamatTiruan = `http://127.0.0.1:${(server.address() as any).port}`;
+
+async function masuk(username: string, password: string) {
+  const a = ag();
+  const c = await a.get('/api/auth/captcha').expect(200);
+  const r = await a.post('/api/auth/login').send({ username, password, captchaId: c.body.id, captchaJawaban: __jawabanUji(c.body.id) });
+  return { a, r, csrf: r.body.csrf as string };
+}
+let m: { a: ReturnType<typeof ag>; csrf: string };
+let rahasiaTotp = '';
+
+test('header keamanan & anti-bot', async () => {
+  const r = await ag().get('/api/health').expect(200);
+  assert.match(r.headers['content-security-policy'], /frame-ancestors 'none'/);
+  assert.match(r.headers['x-robots-tag'], /noindex/);
+  await request(app).get('/api/auth/captcha').set('User-Agent', 'curl/8.0').expect(403);
+});
+
+test('login master pertama, wajib ganti password (min 12 karakter)', async () => {
+  const { a, r, csrf } = await masuk('master', 'MasterAwal12345');
+  assert.equal(r.status, 200);
+  await a.get('/api/aplikasi').expect(403);
+  await a.post('/api/auth/ganti-password').set('X-CSRF-Token', csrf).send({ passwordLama: 'MasterAwal12345', passwordBaru: 'Pendek12345' }).expect(400);
+  await a.post('/api/auth/ganti-password').send({ passwordLama: 'MasterAwal12345', passwordBaru: 'SangatRahasia2027' }).expect(403);
+  await a.post('/api/auth/ganti-password').set('X-CSRF-Token', csrf).send({ passwordLama: 'MasterAwal12345', passwordBaru: 'SangatRahasia2027' }).expect(200);
+  await a.get('/api/aplikasi').expect(200);
+  m = { a, csrf };
+});
+
+test('tanpa login semua tertutup', async () => {
+  for (const p of ['/api/aplikasi', '/api/akun', '/api/riwayat', '/api/aplikasi/1/satker']) await ag().get(p).expect(401);
+});
+
+test('tambah aplikasi: rahasia salah ditolak, benar diterima, rahasia tidak pernah dikirim ke browser', async () => {
+  const { a, csrf } = m;
+  await a.post('/api/aplikasi').set('X-CSRF-Token', csrf).send({ nama: 'Tiruan', url: alamatTiruan, rahasia: 'x'.repeat(40) }).expect(502);
+  await a.post('/api/aplikasi').set('X-CSRF-Token', csrf).send({ nama: 'Tiruan', url: alamatTiruan, rahasia: 'pendek' }).expect(400);
+  await a.post('/api/aplikasi').set('X-CSRF-Token', csrf).send({ nama: 'Tiruan', url: 'ftp://contoh', rahasia: RAHASIA }).expect(400);
+  const r = await a.post('/api/aplikasi').set('X-CSRF-Token', csrf).send({ nama: 'Tiruan', url: alamatTiruan + '/jalur/apa', rahasia: RAHASIA }).expect(200);
+  assert.equal(r.body.url, alamatTiruan);
+  assert.equal(r.body.rahasia, undefined);
+  const l = await a.get('/api/aplikasi').expect(200);
+  assert.ok(!JSON.stringify(l.body).includes(RAHASIA));
+  const db = await pool.query('SELECT rahasia FROM aplikasi');
+  assert.ok(!db.rows[0].rahasia.includes(RAHASIA)); // tersimpan terenkripsi
+});
+
+test('jembatan ke aplikasi memakai tanda tangan & hanya jalur tetap', async () => {
+  const { a, csrf } = m;
+  const id = (await a.get('/api/aplikasi')).body[0].id;
+  const s = await a.get(`/api/aplikasi/${id}/satker`).expect(200);
+  assert.equal(s.body[0].kode, '673517');
+  await a.post(`/api/aplikasi/${id}/satker`).set('X-CSRF-Token', csrf).send({ kode: '123', nama: 'X' }).expect(400);
+  await a.post(`/api/aplikasi/${id}/satker`).set('X-CSRF-Token', csrf).set('Content-Type', 'application/json').send('{"kode":"999999","kodeBps":"9999","nama":"Satker Baru","__proto__":{"admin":true}}').expect(400);
+  await a.post(`/api/aplikasi/${id}/satker`).set('X-CSRF-Token', csrf).send({ kode: '999999', kodeBps: '9999', nama: 'Satker Baru' }).expect(200);
+  assert.deepEqual(diterima.at(-1)?.body, { kode: '999999', kodeBps: '9999', nama: 'Satker Baru' });
+  // path traversal lewat parameter tidak bisa membentuk jalur bebas
+  await a.get(`/api/aplikasi/${id}/satker/..%2F..%2Finfo/pengguna`).expect((x) => assert.ok(x.status === 400 || x.status === 404));
+  // tautan SSO ke domain lain ditolak (anti open-redirect)
+  const sso = await a.post(`/api/aplikasi/${id}/sso`).set('X-CSRF-Token', csrf).send({ satkerId: null });
+  assert.equal(sso.status, 502);
+  // satker serentak
+  const ser = await a.post('/api/aplikasi/satker-serentak').set('X-CSRF-Token', csrf).send({ kode: '888888', kodeBps: '8888', nama: 'Serentak', aplikasi: [id, 9999] }).expect(200);
+  assert.equal(ser.body.hasil.filter((x: any) => x.ok).length, 1);
+});
+
+test('verifikasi 2 langkah: aktifkan lalu login wajib kode', async () => {
+  const { a, csrf } = m;
+  const mulai = await a.post('/api/auth/2fa/mulai').set('X-CSRF-Token', csrf).send({}).expect(200);
+  assert.match(mulai.body.qr, /^data:image\/png;base64,/);
+  rahasiaTotp = mulai.body.rahasia;
+  const kode = () => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(rahasiaTotp), digits: 6, period: 30 }).generate();
+  await a.post('/api/auth/2fa/aktifkan').set('X-CSRF-Token', csrf).send({ kode: '000000' }).expect(400);
+  await a.post('/api/auth/2fa/aktifkan').set('X-CSRF-Token', csrf).send({ kode: kode() }).expect(200);
+  const { a: b, r } = await masuk('master', 'SangatRahasia2027');
+  assert.equal(r.body.perlu2fa, true);
+  assert.equal(r.body.csrf, undefined);
+  await b.get('/api/aplikasi').expect(401); // belum masuk sebelum kode benar
+  await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: '123456' }).expect(401);
+  const ok = await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: kode() }).expect(200);
+  assert.ok(ok.body.csrf);
+  await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: kode() }).expect(410); // tiket sekali pakai
+  // rahasia TOTP tersimpan terenkripsi
+  const db = await pool.query('SELECT totp_rahasia FROM akun WHERE username = $1', ['master']);
+  assert.ok(!String(db.rows[0].totp_rahasia).includes(rahasiaTotp));
+});
+
+test('akun master tambahan & riwayat', async () => {
+  const { a, csrf } = m;
+  const n = await a.post('/api/akun').set('X-CSRF-Token', csrf).send({ username: 'cadangan', nama: 'Master Cadangan' }).expect(200);
+  assert.ok(n.body.passwordSementara);
+  await a.patch(`/api/akun/${n.body.id}`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(200);
+  const self = (await a.get('/api/akun')).body.find((x: any) => x.username === 'master');
+  await a.patch(`/api/akun/${self.id}`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(400);
+  const rw = await a.get('/api/riwayat').expect(200);
+  const aksi = rw.body.baris.map((b: any) => b.aksi);
+  for (const x of ['tambah_aplikasi', 'tambah_satker', 'aktifkan_2fa', 'tambah_akun_master']) assert.ok(aksi.includes(x), x);
+});
+
+test('penguncian akun setelah 5 kali gagal', async () => {
+  for (let i = 0; i < 5; i++) await masuk('master', 'salah-' + i);
+  const { r } = await masuk('master', 'SangatRahasia2027');
+  assert.equal(r.status, 423);
+});
+
+test.after(async () => { server.close(); await pool.end(); });

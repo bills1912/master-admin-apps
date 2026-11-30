@@ -1,0 +1,214 @@
+/**
+ * Daftar aplikasi yang dikendalikan Master Admin + jembatan ke API Master tiap aplikasi.
+ * Rahasia sambungan disimpan terenkripsi dan TIDAK PERNAH dikirim ke browser.
+ * Browser hanya bisa memanggil endpoint yang sudah ditentukan di sini (tidak ada jalur bebas → aman dari SSRF).
+ */
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { one, q } from '../db.js';
+import { catat } from '../lib/auth.js';
+import { dekripsi, enkripsi, sidik } from '../lib/enkripsi.js';
+import { GalatAplikasi, panggil, periksaUrl } from '../lib/klien.js';
+
+export const r = Router();
+const idP = z.coerce.number().int().positive();
+
+interface BarisAplikasi { id: number; nama: string; url: string; rahasia: string; sidik: string; warna: string; urutan: number; aktif: boolean; info: any; status: string; pesan_status: string | null; dicek_pada: string | null }
+const tampil = (a: BarisAplikasi) => ({
+  id: a.id, nama: a.nama, url: a.url, sidik: a.sidik, warna: a.warna, urutan: a.urutan, aktif: a.aktif, info: a.info,
+  status: a.status, pesanStatus: a.pesan_status, dicekPada: a.dicek_pada,
+});
+
+async function ambil(req: Request): Promise<BarisAplikasi> {
+  const id = idP.safeParse(req.params.id);
+  if (!id.success) throw new GalatAplikasi('ID tidak valid.', 400);
+  const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [id.data]);
+  if (!a) throw new GalatAplikasi('Aplikasi tidak ditemukan.', 404);
+  if (!a.aktif) throw new GalatAplikasi('Sambungan aplikasi ini sedang dinonaktifkan.', 409);
+  return a;
+}
+const ke = (a: BarisAplikasi, method: 'GET' | 'POST' | 'PATCH', jalur: string, body?: unknown) => panggil(a.url, dekripsi(a.rahasia), method, jalur, body);
+
+/** Bungkus handler: galat aplikasi → pesan ramah */
+const h = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
+  try { await fn(req, res); } catch (e) {
+    if (e instanceof GalatAplikasi) return res.status(e.status).json({ pesan: e.message });
+    throw e;
+  }
+};
+
+async function cek(a: BarisAplikasi) {
+  try {
+    const info = await panggil(a.url, dekripsi(a.rahasia), 'GET', '/api/master/info');
+    if (info?.protokol !== 1) throw new GalatAplikasi('Aplikasi tidak mendukung protokol Master Admin versi 1.');
+    await q(`UPDATE aplikasi SET info = $2, status = 'ok', pesan_status = NULL, dicek_pada = now() WHERE id = $1`, [a.id, JSON.stringify(info)]);
+    return { ok: true, info };
+  } catch (e: any) {
+    await q(`UPDATE aplikasi SET status = 'galat', pesan_status = $2, dicek_pada = now() WHERE id = $1`, [a.id, String(e?.message || 'Gagal').slice(0, 300)]);
+    return { ok: false, pesan: String(e?.message || 'Gagal') };
+  }
+}
+
+/* ---------- Daftar & ringkasan ---------- */
+r.get('/', async (_req, res) => {
+  res.json((await q<BarisAplikasi>('SELECT * FROM aplikasi ORDER BY urutan, id')).map(tampil));
+});
+
+/** Periksa semua aplikasi sekaligus (dipakai Beranda). */
+r.post('/cek-semua', async (_req, res) => {
+  const semua = await q<BarisAplikasi>('SELECT * FROM aplikasi WHERE aktif ORDER BY urutan, id');
+  await Promise.all(semua.map(cek));
+  res.json((await q<BarisAplikasi>('SELECT * FROM aplikasi ORDER BY urutan, id')).map(tampil));
+});
+
+/* ---------- Tambah / ubah / hapus sambungan ---------- */
+const Rahasia = z.string().trim().min(32, 'Rahasia sambungan minimal 32 karakter.').max(256);
+const Warna = z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#22473a');
+
+r.post('/', h(async (req, res) => {
+  const p = z.object({ nama: z.string().trim().min(2).max(60), url: z.string().trim().min(8).max(200), rahasia: Rahasia, warna: Warna }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const url = periksaUrl(p.data.url);
+  if (await one('SELECT 1 FROM aplikasi WHERE url = $1', [url])) return res.status(409).json({ pesan: 'Aplikasi dengan alamat ini sudah terdaftar.' });
+  // uji sambungan dulu sebelum disimpan
+  const info = await panggil(url, p.data.rahasia, 'GET', '/api/master/info');
+  if (info?.protokol !== 1) return res.status(400).json({ pesan: 'Alamat ini bukan aplikasi yang mendukung Master Admin.' });
+  const urutan = (await one<{ n: number }>('SELECT COALESCE(max(urutan), 0) + 1 AS n FROM aplikasi'))!.n;
+  const row = await one<BarisAplikasi>(`INSERT INTO aplikasi (nama, url, rahasia, sidik, warna, urutan, info, status, dicek_pada)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,'ok',now()) RETURNING *`, [p.data.nama, url, enkripsi(p.data.rahasia), sidik(p.data.rahasia), p.data.warna, urutan, JSON.stringify(info)]);
+  await catat(req, 'tambah_aplikasi', p.data.nama, { url });
+  res.json(tampil(row!));
+}));
+
+r.patch('/:id', h(async (req, res) => {
+  const id = idP.safeParse(req.params.id);
+  const p = z.object({ nama: z.string().trim().min(2).max(60).optional(), url: z.string().trim().min(8).max(200).optional(), rahasia: Rahasia.optional(),
+    warna: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), aktif: z.boolean().optional() }).strict().safeParse(req.body);
+  if (!id.success || !p.success) return res.status(400).json({ pesan: p.success ? 'ID tidak valid.' : p.error.issues[0]?.message || 'Data tidak valid.' });
+  const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [id.data]);
+  if (!a) return res.status(404).json({ pesan: 'Aplikasi tidak ditemukan.' });
+  const url = p.data.url ? periksaUrl(p.data.url) : a.url;
+  if (url !== a.url && await one('SELECT 1 FROM aplikasi WHERE url = $1 AND id <> $2', [url, a.id])) return res.status(409).json({ pesan: 'Alamat ini sudah dipakai aplikasi lain.' });
+  if (p.data.url || p.data.rahasia) {
+    const info = await panggil(url, p.data.rahasia ?? dekripsi(a.rahasia), 'GET', '/api/master/info');
+    if (info?.protokol !== 1) return res.status(400).json({ pesan: 'Alamat ini bukan aplikasi yang mendukung Master Admin.' });
+  }
+  await q(`UPDATE aplikasi SET nama = COALESCE($2, nama), url = $3, rahasia = COALESCE($4, rahasia), sidik = COALESCE($5, sidik),
+    warna = COALESCE($6, warna), aktif = COALESCE($7, aktif) WHERE id = $1`,
+    [a.id, p.data.nama ?? null, url, p.data.rahasia ? enkripsi(p.data.rahasia) : null, p.data.rahasia ? sidik(p.data.rahasia) : null, p.data.warna ?? null, p.data.aktif ?? null]);
+  await catat(req, 'ubah_aplikasi', p.data.nama ?? a.nama, { url: url !== a.url ? url : undefined, rahasiaDiganti: Boolean(p.data.rahasia), aktif: p.data.aktif });
+  const baru = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [a.id]);
+  if (baru!.aktif) await cek(baru!);
+  res.json(tampil((await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [a.id]))!));
+}));
+
+r.delete('/:id', h(async (req, res) => {
+  const id = idP.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ pesan: 'ID tidak valid.' });
+  const a = await one<BarisAplikasi>('DELETE FROM aplikasi WHERE id = $1 RETURNING *', [id.data]);
+  if (!a) return res.status(404).json({ pesan: 'Aplikasi tidak ditemukan.' });
+  await catat(req, 'hapus_aplikasi', a.nama, { url: a.url });
+  res.json({ ok: true });
+}));
+
+r.post('/:id/cek', h(async (req, res) => {
+  const id = idP.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ pesan: 'ID tidak valid.' });
+  const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [id.data]);
+  if (!a) return res.status(404).json({ pesan: 'Aplikasi tidak ditemukan.' });
+  const hasil = await cek(a);
+  res.json({ ...hasil, aplikasi: tampil((await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [a.id]))!) });
+}));
+
+/* ---------- Satker ---------- */
+r.get('/:id/satker', h(async (req, res) => { const a = await ambil(req); res.json(await ke(a, 'GET', '/api/master/satker')); }));
+
+const SatkerBaru = z.object({
+  kode: z.string().trim().regex(/^\d{4,6}$/, 'Kode satker 4–6 angka.'),
+  kodeBps: z.string().trim().regex(/^\d{0,4}$/, 'Kode BPS 4 angka.').default(''),
+  nama: z.string().trim().min(3).max(150),
+  kota: z.string().trim().max(60).optional(),
+}).strict();
+
+r.post('/:id/satker', h(async (req, res) => {
+  const a = await ambil(req);
+  const p = SatkerBaru.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', '/api/master/satker', p.data);
+  await catat(req, 'tambah_satker', a.nama, p.data);
+  res.json(hasil);
+}));
+
+r.patch('/:id/satker/:sid', h(async (req, res) => {
+  const a = await ambil(req);
+  const sid = idP.safeParse(req.params.sid);
+  const p = SatkerBaru.partial().extend({ aktif: z.boolean().optional() }).strict().safeParse(req.body);
+  if (!sid.success || !p.success) return res.status(400).json({ pesan: p.success ? 'ID tidak valid.' : p.error.issues[0]?.message || 'Data tidak valid.' });
+  const hasil = await ke(a, 'PATCH', `/api/master/satker/${sid.data}`, p.data);
+  await catat(req, p.data.aktif === false ? 'nonaktifkan_satker' : p.data.aktif === true ? 'aktifkan_satker' : 'ubah_satker', a.nama, { satker: sid.data, ...p.data });
+  res.json(hasil);
+}));
+
+/** Buat satker yang sama di beberapa aplikasi sekaligus. */
+r.post('/satker-serentak', h(async (req, res) => {
+  const p = SatkerBaru.extend({ aplikasi: z.array(z.number().int().positive()).min(1).max(20) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const { aplikasi, ...data } = p.data;
+  const hasil = await Promise.all(aplikasi.map(async (id) => {
+    const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1 AND aktif', [id]);
+    if (!a) return { id, ok: false, pesan: 'Aplikasi tidak ditemukan / nonaktif.' };
+    try { const r2 = await ke(a, 'POST', '/api/master/satker', data); return { id, nama: a.nama, ok: true, satkerId: r2.id }; }
+    catch (e: any) { return { id, nama: a.nama, ok: false, pesan: String(e?.message || 'Gagal') }; }
+  }));
+  await catat(req, 'tambah_satker_serentak', null, { ...data, hasil: hasil.map((x) => ({ aplikasi: x.nama, ok: x.ok })) });
+  res.json({ hasil });
+}));
+
+/* ---------- Pengguna ---------- */
+r.get('/:id/satker/:sid/pengguna', h(async (req, res) => {
+  const a = await ambil(req); const sid = idP.parse(req.params.sid);
+  res.json(await ke(a, 'GET', `/api/master/satker/${sid}/pengguna`));
+}));
+
+r.post('/:id/satker/:sid/pengguna', h(async (req, res) => {
+  const a = await ambil(req); const sid = idP.parse(req.params.sid);
+  const p = z.object({ username: z.string().trim().max(30).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', `/api/master/satker/${sid}/pengguna`, p.data);
+  await catat(req, 'tambah_pengguna', a.nama, { satker: sid, username: p.data.username, peran: p.data.peran });
+  res.json(hasil);
+}));
+
+r.patch('/:id/pengguna/:uid', h(async (req, res) => {
+  const a = await ambil(req); const uid = idP.parse(req.params.uid);
+  const p = z.object({ satkerId: z.number().int().positive(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
+    aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional() }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  // Auto POK tidak butuh satkerId; Seemitra butuh → selalu dikirim (diabaikan aplikasi yang tidak memakainya)
+  const body = a.info?.aplikasi === 'auto-pok' ? (({ satkerId: _s, ...x }) => x)(p.data) : p.data;
+  const hasil = await ke(a, 'PATCH', `/api/master/pengguna/${uid}`, body);
+  await catat(req, p.data.resetPassword ? 'reset_password_pengguna' : 'ubah_pengguna', a.nama, { pengguna: uid, satker: p.data.satkerId, ...p.data, satkerId: undefined });
+  res.json(hasil);
+}));
+
+/* ---------- Riwayat aplikasi ---------- */
+r.get('/:id/riwayat', h(async (req, res) => {
+  const a = await ambil(req);
+  const sid = idP.safeParse(req.query.satker);
+  res.json(await ke(a, 'GET', `/api/master/riwayat?${sid.success ? `satker=${sid.data}&` : ''}batas=100`));
+}));
+
+/* ---------- Login sekali klik ---------- */
+r.post('/:id/sso', h(async (req, res) => {
+  const a = await ambil(req);
+  const sid = z.number().int().positive().nullable().default(null).safeParse(req.body?.satkerId ?? null);
+  const hasil = await ke(a, 'POST', '/api/master/sso', { nama: req.akun!.nama, satkerId: sid.success ? sid.data : null });
+  // hanya alamat aplikasi itu sendiri yang boleh dibuka
+  if (typeof hasil?.url !== 'string' || !hasil.url.startsWith(a.url + '/api/sso/')) {
+    // aplikasi di belakang domain lain (mis. domain kustom) → izinkan bila host sama dengan info aplikasi
+    const host = (() => { try { return new URL(hasil.url).host; } catch { return ''; } })();
+    if (host !== new URL(a.url).host) return res.status(502).json({ pesan: 'Aplikasi mengembalikan tautan masuk yang tidak dikenal.' });
+  }
+  await catat(req, 'buka_aplikasi', a.nama, { satker: sid.success ? sid.data : null });
+  res.json({ url: hasil.url });
+}));
