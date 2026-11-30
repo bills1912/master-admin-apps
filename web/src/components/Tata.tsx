@@ -10,6 +10,7 @@ import { useSesi } from '../lib/sesi';
 import { cx } from './ui';
 import Pengaman from './Pengaman';
 import { Kredit } from './Kredit';
+import { Jam } from './Jam';
 
 const MENU = [
   { ke: '/', label: 'Beranda', ikon: LayoutDashboard },
@@ -149,7 +150,8 @@ export default function Tata() {
       </motion.aside>
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-garis bg-kertas/90 px-4 py-3 backdrop-blur lg:hidden no-print">
         <button onClick={() => setBuka(true)} className="rounded-lg p-2 hover:bg-kertas-2" aria-label="Buka menu"><Menu className="size-5" /></button>
-        <span className="font-display text-lg font-semibold">Master Admin</span>
+        <span className="flex-1 truncate font-display text-lg font-semibold">Master Admin</span>
+        <Jam ringkas />
       </div>
       <AnimatePresence>
         {buka && (
@@ -163,7 +165,8 @@ export default function Tata() {
       </AnimatePresence>
       <main className="min-w-0 flex-1 tekstur">
         {/* Animasi masuk halaman memakai CSS: selalu selesai, tidak menunggu halaman sebelumnya (mencegah halaman kosong) */}
-        <div key={loc.pathname} className="animate-halaman mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mx-auto hidden max-w-[1400px] justify-end px-8 pt-5 lg:flex no-print"><Jam /></div>
+        <div key={loc.pathname} className="animate-halaman mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8 lg:pt-3">
           <Pengaman kunci={loc.pathname}><Outlet /></Pengaman>
           <Kredit className="mt-10 border-t border-garis/70 pt-4" />
         </div>

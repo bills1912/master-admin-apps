@@ -12,10 +12,13 @@ import { Kredit } from '../components/Kredit';
 const NAMA_AKSI: Record<string, string> = {
   login: 'Masuk', logout: 'Keluar', login_gagal: 'Gagal masuk', login_2fa_gagal: 'Kode 2 langkah salah', akun_dikunci: 'Akun dikunci',
   ganti_password: 'Ganti password', aktifkan_2fa: 'Aktifkan 2 langkah', matikan_2fa: 'Matikan 2 langkah', reset_darurat: 'Reset darurat',
-  tambah_aplikasi: 'Sambungkan aplikasi', ubah_aplikasi: 'Ubah sambungan', hapus_aplikasi: 'Putuskan aplikasi', buka_aplikasi: 'Buka aplikasi sebagai master',
+  tambah_aplikasi: 'Sambungkan aplikasi', ubah_aplikasi: 'Ubah sambungan', hapus_aplikasi: 'Putuskan aplikasi', buka_aplikasi: 'Buka aplikasi (login sekali klik)',
   tambah_satker: 'Tambah satker', ubah_satker: 'Ubah satker', aktifkan_satker: 'Aktifkan satker', nonaktifkan_satker: 'Nonaktifkan satker', tambah_satker_serentak: 'Tambah satker serentak',
   tambah_pengguna: 'Tambah pengguna', ubah_pengguna: 'Ubah pengguna', reset_password_pengguna: 'Reset password pengguna',
-  tambah_akun_master: 'Tambah akun master', ubah_akun_master: 'Ubah akun master',
+  tambah_akun_master: 'Tambah akun master', ubah_akun_master: 'Ubah akun master', batal_undangan: 'Batalkan undangan',
+  akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi',
+  buat_kunci_integrasi: 'Buat kunci integrasi', ubah_kunci_integrasi: 'Ubah izin kunci integrasi', cabut_kunci_integrasi: 'Cabut kunci integrasi',
+  hubungkan_auto_pok: 'Hubungkan Auto POK', putuskan_auto_pok: 'Putuskan Auto POK',
 };
 
 /* ================= Ganti password ================= */
@@ -217,17 +220,26 @@ const BAGIAN: { judul: string; isi: string[] }[] = [
   { judul: 'Menambah satker baru', isi: [
     'Cara cepat: Beranda → Satker serentak → isi kode SAKTI (6 angka), kode BPS (4 angka), dan nama → pilih aplikasi.',
     'Atau per aplikasi: buka aplikasi → Tambah satker.',
-    'Lalu buat akun admin satker lewat tombol Pengguna di baris satker tersebut.',
+    'Lalu buat akun admin satker lewat tombol Pengguna di kartu satker tersebut.',
+    'Tempa tidak memakai satker: penggunanya dikelola langsung di tab Pengguna.',
   ] },
   { judul: 'Membuat & mengelola akun pengguna', isi: [
-    'Buka aplikasi → baris satker → Pengguna → Tambah pengguna.',
-    'Auto POK memberi password sementara (wajib diganti saat login pertama). Seemitra Lite memberi tautan undangan (pengguna membuat sandinya sendiri).',
+    'Buka aplikasi → kartu satker → Pengguna → Tambah/Undang pengguna (Tempa: tab Pengguna).',
+    'Auto POK memberi password sementara (wajib diganti saat login pertama). Seemitra Lite dan Tempa memberi tautan undangan (pengguna membuat sandinya sendiri).',
     'Reset password, buka kunci, ubah peran, dan nonaktifkan akun juga dari panel ini. Semua sesi pengguna langsung berakhir saat password direset atau akun dinonaktifkan.',
   ] },
-  { judul: 'Masuk ke aplikasi sebagai master', isi: [
-    'Klik Buka (atau Buka sebagai master). Aplikasi terbuka di tab baru dan Anda langsung masuk tanpa login lagi.',
-    'Klik Buka di baris satker untuk langsung membuka satker itu.',
+  { judul: 'Masuk ke aplikasi (login sekali klik)', isi: [
+    'Tidak ada lagi akun master di dalam tiap aplikasi — satu-satunya Master ada di sini.',
+    'Klik Buka di kartu satker: Anda langsung masuk sebagai admin aktif pertama satker itu, di tab baru, tanpa login lagi.',
+    'Ingin masuk sebagai akun tertentu? Buka daftar Pengguna → Masuk sebagai.',
+    'Di aplikasi tujuan muncul pita "Dibuka dari Master Admin", semua tindakan tercatat "(via Master Admin)", dan password pemilik akun tidak bisa diganti dari sesi itu. Sesi pemilik akun sendiri tidak terganggu.',
     'Tautan masuk hanya berlaku 60 detik dan sekali pakai.',
+  ] },
+  { judul: 'Pengaturan tiap aplikasi', isi: [
+    'Ringkasan: angka penting & hal yang perlu perhatian (mis. satker tanpa admin, pendaftar menunggu persetujuan).',
+    'Sesi aktif: siapa yang sedang masuk dan dari perangkat apa; bisa diakhiri satu per satu atau semua pengguna satu satker.',
+    'Catatan masuk: setiap percobaan masuk, berhasil maupun gagal.',
+    'Pengaturan (mis. mode pendaftaran Tempa), Integrasi Auto POK (Seemitra Lite → Sambungkan otomatis), dan Kunci integrasi (Auto POK).',
   ] },
   { judul: 'Keamanan', isi: [
     'Aktifkan verifikasi 2 langkah di menu Akun & Keamanan.',

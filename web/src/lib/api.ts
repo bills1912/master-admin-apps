@@ -53,10 +53,26 @@ export interface InfoApp {
   aplikasi: string; nama: string; protokol: number; keterangan?: string; peran: PeranApp[];
   jumlahSatker: number; jumlahSatkerAktif?: number; jumlahPengguna: number; aktivitasTerakhir?: string | null;
   kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan';
+  /** false = aplikasi tanpa satker (mis. Tempa) */
+  multiSatker?: boolean;
+  /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, kunci-integrasi, sso-pengguna, batal-undangan, progres */
+  fitur?: string[];
 }
 export interface Aplikasi {
   id: number; nama: string; url: string; sidik: string; warna: string; urutan: number; aktif: boolean;
   info: InfoApp | null; status: 'ok' | 'galat' | 'belum'; pesanStatus: string | null; dicekPada: string | null;
 }
-export interface SatkerApp { id: number; kode: string; kodeBps?: string; nama: string; aktif: boolean; jumlahPengguna: number; versiBerlaku?: string | null; ringkas?: string; aktivitasTerakhir?: string | null; dibuatPada?: string }
-export interface PenggunaApp { id: number; username: string; nama: string; peran: string; aktif: boolean; terkunci?: boolean; loginTerakhir?: string | null; undangan?: boolean; keterangan?: string }
+export interface Angka { label: string; nilai: number | string; peringatan?: boolean }
+export interface SatkerApp { id: number; kode: string; kodeBps?: string; nama: string; aktif: boolean; jumlahPengguna: number; versiBerlaku?: string | null; ringkas?: string; aktivitasTerakhir?: string | null; dibuatPada?: string; angka?: Angka[] }
+export interface PenggunaApp {
+  id: number; username: string; nama: string; peran: string; aktif: boolean; terkunci?: boolean; loginTerakhir?: string | null; undangan?: boolean; keterangan?: string; menunggu?: boolean;
+  progres?: { rating: number; dikuasai: number; total: number; beruntun: number; menit7: number; tier: number; terakhir: string | null } | null;
+}
+export interface SesiApp { id: string; username: string; satkerKode?: string; satkerNama?: string; ip?: string | null; perangkat?: string | null; dibuat: string; terakhirAktif: string; lewatMasterAdmin?: boolean }
+export interface LogMasukApp { id: number; waktu: string; username: string; ip?: string | null; perangkat?: string | null; hasil: string; berhasil: boolean; satkerKode?: string | null; satkerNama?: string | null }
+export interface KunciApp { id: number; nama: string; awalan: string; izin: 'baca' | 'unggah' | 'tetapkan'; dibuatPada: string; dipakaiPada: string | null; dipakaiIp: string | null; dicabutPada: string | null }
+export interface IsianPengaturan { kunci: string; label: string; jenis: 'pilihan' | 'teks' | 'angka' | 'saklar'; nilai: string | number | boolean; bantuan?: string; opsi?: { nilai: string; label: string; keterangan?: string }[]; min?: number; max?: number }
+export interface SkemaPengaturan { bagian: { judul: string; keterangan?: string; isian: IsianPengaturan[] }[] }
+/** Aplikasi mengumumkan fiturnya; aplikasi lama tanpa daftar fitur hanya punya satker/pengguna/riwayat */
+export const punya = (a: Aplikasi | undefined, f: string) => (a?.info?.fitur ? a.info.fitur.includes(f) : f === 'riwayat');
+export const pakaiSatker = (a: Aplikasi | undefined) => a?.info?.multiSatker !== false;

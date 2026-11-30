@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, ExternalLink, Loader2, Plus, RefreshCw, Users } from 'lucide-react';
-import { api, type Aplikasi } from '../lib/api';
+import { api, pakaiSatker, type Aplikasi } from '../lib/api';
 import { useSesi } from '../lib/sesi';
 import { tanggal } from '../lib/format';
 import { Hitung, Judul, Kartu, Kosong, Lencana, Tombol, cx, urut, useNotif } from '../components/ui';
 import { JendelaTambahAplikasi, JendelaSatkerSerentak, bukaAplikasi } from './Aplikasi';
+import { JendelaBukaSatker } from './AplikasiDetail';
 
 const salam = () => { const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta' })); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
 
@@ -84,7 +85,7 @@ export default function Beranda() {
         </div>
       )}
       <JendelaTambahAplikasi buka={tambah} tutup={() => setTambah(false)} selesai={(a) => { setTambah(false); qc.invalidateQueries({ queryKey: ['aplikasi'] }); nav(`/aplikasi/${a.id}`); }} />
-      <JendelaSatkerSerentak buka={serentak} tutup={() => setSerentak(false)} aplikasi={daftar.filter((a) => a.aktif && a.status === 'ok')} />
+      <JendelaSatkerSerentak buka={serentak} tutup={() => setSerentak(false)} aplikasi={daftar.filter((a) => a.aktif && a.status === 'ok' && pakaiSatker(a))} />
     </>
   );
 }
@@ -92,6 +93,8 @@ export default function Beranda() {
 function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean; buka: () => void }) {
   const { beri } = useNotif();
   const [membuka, setMembuka] = useState(false);
+  const [pilihSatker, setPilihSatker] = useState(false);
+  const multi = pakaiSatker(a);
   return (
     <Kartu className="group relative overflow-hidden p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
       <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: a.warna }} />
@@ -107,15 +110,17 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
       </div>
       {a.status === 'galat' && a.pesanStatus && <p className="mt-3 rounded-xl bg-bata-muda px-3 py-2 text-xs text-bata">{a.pesanStatus}</p>}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-kertas-2/70 p-3"><div className="text-[11px] text-tinta-2">Satker</div><div className="font-display text-xl font-semibold"><Hitung nilai={a.info?.jumlahSatker ?? 0} /></div></div>
+        {multi ? <div className="rounded-xl bg-kertas-2/70 p-3"><div className="text-[11px] text-tinta-2">Satker</div><div className="font-display text-xl font-semibold"><Hitung nilai={a.info?.jumlahSatker ?? 0} /></div></div>
+          : <div className="rounded-xl bg-kertas-2/70 p-3"><div className="text-[11px] text-tinta-2">Peran</div><div className="font-display text-xl font-semibold"><Hitung nilai={a.info?.peran?.length ?? 0} /></div></div>}
         <div className="rounded-xl bg-kertas-2/70 p-3"><div className="text-[11px] text-tinta-2">Pengguna</div><div className="font-display text-xl font-semibold"><Hitung nilai={a.info?.jumlahPengguna ?? 0} /></div></div>
       </div>
       <div className="mt-3 text-[11px] text-tinta-2">Aktivitas terakhir: {tanggal(a.info?.aktivitasTerakhir ?? null, true)}</div>
       <div className="mt-4 flex gap-2">
         <Tombol kecil varian="kedua" className="flex-1" onClick={buka}>Kelola</Tombol>
         <Tombol kecil className="flex-1" memuat={membuka} disabled={!a.aktif || a.status !== 'ok'} ikon={<ExternalLink className="size-3.5" />}
-          onClick={async () => { setMembuka(true); try { await bukaAplikasi(a.id, null); } catch (e) { beri((e as Error).message, 'galat'); } finally { setMembuka(false); } }}>Buka</Tombol>
+          onClick={async () => { if (multi) { setPilihSatker(true); return; } setMembuka(true); try { await bukaAplikasi(a.id, null); } catch (e) { beri((e as Error).message, 'galat'); } finally { setMembuka(false); } }}>Buka</Tombol>
       </div>
+      <JendelaBukaSatker a={pilihSatker ? a : null} tutup={() => setPilihSatker(false)} />
     </Kartu>
   );
 }

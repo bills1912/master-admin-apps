@@ -27,7 +27,16 @@ async function ambil(req: Request): Promise<BarisAplikasi> {
   if (!a.aktif) throw new GalatAplikasi('Sambungan aplikasi ini sedang dinonaktifkan.', 409);
   return a;
 }
-const ke = (a: BarisAplikasi, method: 'GET' | 'POST' | 'PATCH', jalur: string, body?: unknown) => panggil(a.url, dekripsi(a.rahasia), method, jalur, body);
+const ke = (a: BarisAplikasi, method: 'GET' | 'POST' | 'PATCH', jalur: string, body?: unknown) =>
+  panggil(a.url, dekripsi(a.rahasia), method, jalur, body === undefined && method !== 'GET' ? {} : body);
+/** Aplikasi mengumumkan fiturnya di /api/master/info. Aplikasi lama (tanpa daftar fitur) hanya punya satker/pengguna/riwayat. */
+const punya = (a: BarisAplikasi, f: string) => (Array.isArray(a.info?.fitur) ? a.info.fitur.includes(f) : f === 'riwayat');
+const multiSatker = (a: BarisAplikasi) => a.info?.multiSatker !== false;
+function wajibFitur(a: BarisAplikasi, f: string) {
+  if (!punya(a, f)) throw new GalatAplikasi('Fitur ini tidak tersedia di aplikasi tersebut. Perbarui aplikasinya terlebih dahulu.', 400);
+}
+/** ?satker=<id> yang aman untuk diteruskan */
+const qSatker = (req: Request) => { const s = idP.safeParse(req.query.satker); return s.success ? `satker=${s.data}&` : ''; };
 
 /** Bungkus handler: galat aplikasi → pesan ramah */
 const h = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
@@ -157,6 +166,7 @@ r.post('/satker-serentak', h(async (req, res) => {
   const hasil = await Promise.all(aplikasi.map(async (id) => {
     const a = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1 AND aktif', [id]);
     if (!a) return { id, ok: false, pesan: 'Aplikasi tidak ditemukan / nonaktif.' };
+    if (!multiSatker(a)) return { id, nama: a.nama, ok: false, pesan: 'Aplikasi ini tidak memakai satker.' };
     try { const r2 = await ke(a, 'POST', '/api/master/satker', data); return { id, nama: a.nama, ok: true, satkerId: r2.id }; }
     catch (e: any) { return { id, nama: a.nama, ok: false, pesan: String(e?.message || 'Gagal') }; }
   }));
@@ -181,34 +191,162 @@ r.post('/:id/satker/:sid/pengguna', h(async (req, res) => {
 
 r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   const a = await ambil(req); const uid = idP.parse(req.params.uid);
-  const p = z.object({ satkerId: z.number().int().positive(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
+  const p = z.object({ satkerId: z.number().int().positive().optional(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
     aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
-  // Auto POK tidak butuh satkerId; Seemitra butuh → selalu dikirim (diabaikan aplikasi yang tidak memakainya)
-  const body = a.info?.aplikasi === 'auto-pok' ? (({ satkerId: _s, ...x }) => x)(p.data) : p.data;
+  if (a.info?.aplikasi === 'seemitra-lite' && !p.data.satkerId) return res.status(400).json({ pesan: 'Sertakan satker pengguna.' });
+  // hanya Seemitra yang butuh satkerId (id pengguna bisa sama di satker lain)
+  const body = a.info?.aplikasi === 'seemitra-lite' ? p.data : (({ satkerId: _s, ...x }) => x)(p.data);
   const hasil = await ke(a, 'PATCH', `/api/master/pengguna/${uid}`, body);
   await catat(req, p.data.resetPassword ? 'reset_password_pengguna' : 'ubah_pengguna', a.nama, { pengguna: uid, satker: p.data.satkerId, ...p.data, satkerId: undefined });
   res.json(hasil);
 }));
 
-/* ---------- Riwayat aplikasi ---------- */
-r.get('/:id/riwayat', h(async (req, res) => {
+/* ---------- Pengguna aplikasi tanpa satker (mis. Tempa) ---------- */
+r.get('/:id/pengguna', h(async (req, res) => {
   const a = await ambil(req);
-  const sid = idP.safeParse(req.query.satker);
-  res.json(await ke(a, 'GET', `/api/master/riwayat?${sid.success ? `satker=${sid.data}&` : ''}batas=100`));
+  if (multiSatker(a)) return res.status(400).json({ pesan: 'Aplikasi ini memakai satker; buka pengguna dari daftar satker.' });
+  res.json(await ke(a, 'GET', '/api/master/pengguna'));
+}));
+r.post('/:id/pengguna', h(async (req, res) => {
+  const a = await ambil(req);
+  if (multiSatker(a)) return res.status(400).json({ pesan: 'Aplikasi ini memakai satker.' });
+  const p = z.object({ username: z.string().trim().max(30).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', '/api/master/pengguna', p.data);
+  await catat(req, 'tambah_pengguna', a.nama, { peran: p.data.peran, nama: p.data.nama });
+  res.json(hasil);
+}));
+r.post('/:id/undangan/batal', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'batal-undangan');
+  const p = z.object({ id: z.number().int() }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', '/api/master/undangan/batal', p.data);
+  await catat(req, 'batal_undangan', a.nama, p.data);
+  res.json({ ok: true });
+}));
+
+/* ---------- Ringkasan angka ---------- */
+r.get('/:id/statistik', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'statistik');
+  res.json(multiSatker(a) ? { kartu: [] } : await ke(a, 'GET', '/api/master/statistik'));
+}));
+
+/* ---------- Riwayat, catatan masuk, sesi aktif ---------- */
+r.get('/:id/riwayat', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'riwayat');
+  res.json(await ke(a, 'GET', `/api/master/riwayat?${qSatker(req)}batas=150`));
+}));
+r.get('/:id/log-masuk', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'log-masuk');
+  res.json(await ke(a, 'GET', `/api/master/log-masuk?${qSatker(req)}batas=200`));
+}));
+r.get('/:id/sesi', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'sesi');
+  res.json(await ke(a, 'GET', `/api/master/sesi${qSatker(req) ? `?${qSatker(req).slice(0, -1)}` : ''}`));
+}));
+r.post('/:id/sesi/cabut', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'sesi');
+  const p = z.union([z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/) }).strict(), z.object({ semuaSatker: z.number().int().positive() }).strict()]).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', '/api/master/sesi/cabut', p.data);
+  await catat(req, 'semuaSatker' in p.data ? 'akhiri_semua_sesi_satker' : 'akhiri_sesi', a.nama, 'semuaSatker' in p.data ? { satker: p.data.semuaSatker } : null);
+  res.json({ ok: true });
+}));
+
+/* ---------- Pengaturan aplikasi (formulir dari skema aplikasi) ---------- */
+r.get('/:id/pengaturan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'pengaturan');
+  res.json(await ke(a, 'GET', '/api/master/pengaturan'));
+}));
+r.patch('/:id/pengaturan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'pengaturan');
+  const p = z.object({ nilai: z.record(z.string().regex(/^[a-z_]{2,40}$/), z.union([z.string().max(500), z.number(), z.boolean()])) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'PATCH', '/api/master/pengaturan', p.data);
+  await catat(req, 'ubah_pengaturan_aplikasi', a.nama, p.data.nilai);
+  res.json({ ok: true });
+}));
+
+/* ---------- Kunci integrasi (Auto POK) ---------- */
+const IzinKunci = z.enum(['baca', 'unggah', 'tetapkan']);
+r.get('/:id/kunci-integrasi', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kunci-integrasi');
+  res.json(await ke(a, 'GET', '/api/master/kunci-integrasi'));
+}));
+r.post('/:id/kunci-integrasi', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kunci-integrasi');
+  const p = z.object({ nama: z.string().trim().min(3).max(80), izin: IzinKunci }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', '/api/master/kunci-integrasi', p.data);
+  await catat(req, 'buat_kunci_integrasi', a.nama, p.data);
+  res.json(hasil); // kunci hanya ditampilkan sekali, tidak disimpan di Master Admin
+}));
+r.patch('/:id/kunci-integrasi/:kid', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kunci-integrasi');
+  const kid = idP.safeParse(req.params.kid);
+  const p = z.object({ izin: IzinKunci.optional(), cabut: z.literal(true).optional() }).strict().safeParse(req.body);
+  if (!kid.success || !p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'PATCH', `/api/master/kunci-integrasi/${kid.data}`, p.data);
+  await catat(req, p.data.cabut ? 'cabut_kunci_integrasi' : 'ubah_kunci_integrasi', a.nama, { kunci: kid.data, ...p.data });
+  res.json({ ok: true });
+}));
+
+/* ---------- Integrasi Auto POK (di Seemitra Lite) ---------- */
+r.get('/:id/integrasi-pok', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
+  res.json(await ke(a, 'GET', '/api/master/integrasi-pok'));
+}));
+r.post('/:id/integrasi-pok', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
+  const p = z.object({ url: z.string().trim().min(8).max(200), kunci: z.string().trim().max(200).default('') }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', '/api/master/integrasi-pok', { url: periksaUrl(p.data.url), kunci: p.data.kunci });
+  await catat(req, 'hubungkan_auto_pok', a.nama, { url: p.data.url, manual: true });
+  res.json(hasil);
+}));
+r.post('/:id/integrasi-pok/putus', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
+  await ke(a, 'POST', '/api/master/integrasi-pok/putus');
+  await catat(req, 'putuskan_auto_pok', a.nama);
+  res.json({ ok: true });
+}));
+/** Sambungkan otomatis: buat kunci di aplikasi Auto POK yang terdaftar di sini, lalu pasang di Seemitra. Kunci tidak pernah melewati browser. */
+r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
+  const p = z.object({ sumber: z.number().int().positive(), izin: IzinKunci.default('baca') }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Pilih aplikasi Auto POK.' });
+  const sumber = await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1 AND aktif', [p.data.sumber]);
+  if (!sumber) return res.status(404).json({ pesan: 'Aplikasi Auto POK tidak ditemukan atau nonaktif.' });
+  wajibFitur(sumber, 'kunci-integrasi');
+  const k = await ke(sumber, 'POST', '/api/master/kunci-integrasi', { nama: `${a.nama} (otomatis dari Master Admin)`.slice(0, 80), izin: p.data.izin });
+  try {
+    await ke(a, 'POST', '/api/master/integrasi-pok', { url: sumber.url, kunci: k.kunci });
+  } catch (e) {
+    // gagal dipasang → kunci yang baru dibuat langsung dicabut agar tidak menggantung
+    await ke(sumber, 'PATCH', `/api/master/kunci-integrasi/${k.id}`, { cabut: true }).catch(() => undefined);
+    throw e;
+  }
+  await catat(req, 'hubungkan_auto_pok', a.nama, { sumber: sumber.nama, izin: p.data.izin, otomatis: true });
+  res.json({ ok: true });
 }));
 
 /* ---------- Login sekali klik ---------- */
 r.post('/:id/sso', h(async (req, res) => {
   const a = await ambil(req);
-  const sid = z.number().int().positive().nullable().default(null).safeParse(req.body?.satkerId ?? null);
-  const hasil = await ke(a, 'POST', '/api/master/sso', { nama: req.akun!.nama, satkerId: sid.success ? sid.data : null });
+  const p = z.object({ satkerId: z.number().int().positive().nullable().default(null), penggunaId: z.number().int().positive().nullable().default(null) }).strict().safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  if (multiSatker(a) && !p.data.satkerId) return res.status(400).json({ pesan: 'Pilih satker yang akan dibuka.' });
+  const body: Record<string, unknown> = { nama: req.akun!.nama };
+  if (multiSatker(a)) body.satkerId = p.data.satkerId;
+  if (p.data.penggunaId) body.penggunaId = p.data.penggunaId;
+  const hasil = await ke(a, 'POST', '/api/master/sso', body);
   // hanya alamat aplikasi itu sendiri yang boleh dibuka
   if (typeof hasil?.url !== 'string' || !hasil.url.startsWith(a.url + '/api/sso/')) {
     // aplikasi di belakang domain lain (mis. domain kustom) → izinkan bila host sama dengan info aplikasi
     const host = (() => { try { return new URL(hasil.url).host; } catch { return ''; } })();
     if (host !== new URL(a.url).host) return res.status(502).json({ pesan: 'Aplikasi mengembalikan tautan masuk yang tidak dikenal.' });
   }
-  await catat(req, 'buka_aplikasi', a.nama, { satker: sid.success ? sid.data : null });
-  res.json({ url: hasil.url });
+  await catat(req, 'buka_aplikasi', a.nama, { satker: p.data.satkerId, akun: hasil.akun?.username ?? null });
+  res.json({ url: hasil.url, akun: hasil.akun ?? null });
 }));

@@ -97,7 +97,7 @@ test('jembatan ke aplikasi memakai tanda tangan & hanya jalur tetap', async () =
   // path traversal lewat parameter tidak bisa membentuk jalur bebas
   await a.get(`/api/aplikasi/${id}/satker/..%2F..%2Finfo/pengguna`).expect((x) => assert.ok(x.status === 400 || x.status === 404));
   // tautan SSO ke domain lain ditolak (anti open-redirect)
-  const sso = await a.post(`/api/aplikasi/${id}/sso`).set('X-CSRF-Token', csrf).send({ satkerId: null });
+  const sso = await a.post(`/api/aplikasi/${id}/sso`).set('X-CSRF-Token', csrf).send({ satkerId: 1 });
   assert.equal(sso.status, 502);
   // satker serentak
   const ser = await a.post('/api/aplikasi/satker-serentak').set('X-CSRF-Token', csrf).send({ kode: '888888', kodeBps: '8888', nama: 'Serentak', aplikasi: [id, 9999] }).expect(200);

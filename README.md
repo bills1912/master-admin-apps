@@ -1,12 +1,20 @@
 # Master Admin
 
-Satu pusat kendali untuk seluruh aplikasi web saya. Dari sini akun **master** bisa:
+Satu pusat kendali untuk seluruh aplikasi web saya — **satu-satunya akun Master** ada di sini; aplikasi yang tersambung
+(Auto POK, Seemitra Lite, Tempa) tidak punya akun/konsol master sendiri. Dari sini akun **master** bisa:
 
-- melihat status semua aplikasi yang tersambung (Auto POK, Seemitra Lite, dan aplikasi lain yang memakai protokol yang sama);
+- melihat status semua aplikasi yang tersambung dan ringkasan angkanya (statistik per satker, hal yang perlu perhatian);
 - menambah, mengubah nama, dan menonaktifkan **satker** di tiap aplikasi — atau menambah satu satker ke semua aplikasi sekaligus (*Satker serentak*);
 - menambah pengguna, mengganti peran, mereset password, dan menonaktifkan pengguna per satker;
-- membaca riwayat aktivitas setiap aplikasi;
-- **masuk sekali** (SSO): tombol *Buka* langsung membuka aplikasi tujuan sebagai master, tanpa login ulang.
+- membaca riwayat aktivitas, catatan masuk, dan sesi aktif setiap aplikasi (sesi bisa diakhiri);
+- mengubah pengaturan aplikasi (formulir dibangun dari skema yang dikirim aplikasi, mis. mode pendaftaran Tempa);
+- mengelola kunci integrasi Auto POK dan menyambungkan Seemitra Lite ↔ Auto POK **otomatis** (kunci tidak pernah lewat browser);
+- **masuk sekali** (SSO): tombol *Buka* / *Masuk sebagai* langsung membuka SATU akun nyata di aplikasi tujuan (bawaan: admin aktif pertama satker),
+  ditandai "via Master Admin" di riwayat aplikasi, tanpa mengganggu sesi pemilik akun.
+
+Tab di halaman aplikasi mengikuti `fitur` yang diumumkan aplikasi di `/api/master/info`
+(`statistik`, `riwayat`, `log-masuk`, `sesi`, `pengaturan`, `integrasi-pok`, `kunci-integrasi`, `sso-pengguna`, `batal-undangan`, `progres`)
+dan `multiSatker` (false = tanpa satker, mis. Tempa). Aplikasi baru cukup mengumumkan fiturnya.
 
 Dibuat dengan React 19 + TypeScript (Vite, Tailwind v4, motion) di sisi tampilan dan Express 5 + PostgreSQL di sisi server.
 
@@ -21,8 +29,8 @@ Setiap aplikasi punya variabel `MASTER_API_SECRET`. Nilai yang sama disimpan di 
 (dienkripsi AES-256-GCM dengan `KUNCI_ENKRIPSI`). Setiap permintaan ditandatangani, berlaku 5 menit,
 dan nonce-nya hanya bisa dipakai sekali — jadi tidak bisa diputar ulang.
 
-SSO: Master Admin meminta token sekali pakai (berlaku 60 detik) ke aplikasi, lalu membuka
-`https://aplikasi/api/sso/<token>` di tab baru. Aplikasi membuat sesi master dan menghapus token.
+SSO: Master Admin meminta token sekali pakai (berlaku 60 detik, `{satkerId, penggunaId?}`) ke aplikasi, lalu membuka
+`https://aplikasi/api/sso/<token>` di tab baru. Aplikasi membuat sesi untuk akun itu (ditandai `lewat` = nama pengelola) dan menghapus token.
 
 ## Variabel (Railway → Variables)
 
