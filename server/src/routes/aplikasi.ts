@@ -219,6 +219,19 @@ r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   res.json(hasil);
 }));
 
+/** Hapus akun permanen di aplikasi. Wajib ada konfirmasi username/email (dicek ulang oleh aplikasi). */
+r.post('/:id/pengguna/:uid/hapus', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'hapus-pengguna');
+  const uidTeks = String(req.params.uid); const uid = idPengguna.parse(/^\d+$/.test(uidTeks) ? Number(uidTeks) : uidTeks);
+  const p = z.object({ satkerId: z.number().int().positive().optional(), konfirmasi: z.string().trim().min(1).max(120) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Ketik ulang username untuk konfirmasi.' });
+  if (a.info?.aplikasi === 'seemitra-lite' && !p.data.satkerId) return res.status(400).json({ pesan: 'Sertakan satker pengguna.' });
+  const body = a.info?.aplikasi === 'seemitra-lite' ? p.data : { konfirmasi: p.data.konfirmasi };
+  await ke(a, 'POST', `/api/master/pengguna/${uid}/hapus`, body);
+  await catat(req, 'hapus_pengguna', a.nama, { pengguna: uid, satker: p.data.satkerId, username: p.data.konfirmasi });
+  res.json({ ok: true });
+}));
+
 /* ---------- Logo aplikasi ----------
  * Diambil dari server aplikasi (info.logo, atau /logo.svg, /favicon.svg, /static/logo.svg, /favicon.ico),
  * disimpan di memori 6 jam, lalu disajikan dari domain Master Admin sendiri (tanpa skrip, tidak bisa menjalankan apa pun). */

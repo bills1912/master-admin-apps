@@ -538,6 +538,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
       segar();
     } catch (e) { beri((e as Error).message, 'galat'); }
   };
+  const [hapus, setHapus] = useState<PenggunaApp | null>(null);
   const batal = async (u: PenggunaApp) => {
     if (!(await tanya({ judul: 'Batalkan undangan?', teks: `Tautan undangan untuk ${u.nama} tidak bisa dipakai lagi.`, bahaya: true, ya: 'Batalkan' }))) return;
     try { await api(`/aplikasi/${a.id}/undangan/batal`, { body: { id: u.id } }); beri('Undangan dibatalkan.'); segar(); } catch (e) { beri((e as Error).message, 'galat'); }
@@ -603,6 +604,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                   <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>
                   {u.menunggu ? <Tombol kecil varian="hantu" ikon={<CheckCircle2 className="size-3.5" />} onClick={() => ubah(u, { aktif: true })}>Setujui</Tombol>
                     : <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, `${u.aktif ? 'Nonaktifkan' : 'Aktifkan'} akun ${u.nama}?`)}>{u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</Tombol>}
+                  {punya(a, 'hapus-pengguna') && <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => setHapus(u)}>Hapus</Tombol>}
                 </>}
               </div>
             </motion.div>
@@ -611,7 +613,44 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
         </div>
       )}
       <JendelaRahasia data={rahasia} tutup={() => setRahasia(null)} />
+      <JendelaHapusPengguna a={a} satker={satker} u={hapus} tutup={() => setHapus(null)} selesai={() => { setHapus(null); segar(); }} />
     </>
+  );
+}
+
+/** Hapus akun permanen. Wajib mengetik ulang username/email agar tidak terhapus tanpa sengaja. */
+function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; satker: SatkerApp | null; u: PenggunaApp | null; tutup: () => void; selesai: () => void }) {
+  const { beri } = useNotif();
+  const [ketik, setKetik] = useState('');
+  const [memuat, setMemuat] = useState(false);
+  useEffect(() => { setKetik(''); }, [u?.id]);
+  const label = a.info?.isianAkun?.label?.toLowerCase() ?? 'username';
+  const cocok = !!u && ketik.trim().toLowerCase() === u.username.toLowerCase();
+  const kirim = async () => {
+    if (!u || !cocok) return;
+    setMemuat(true);
+    try {
+      await api(`/aplikasi/${a.id}/pengguna/${u.id}/hapus`, { body: { ...(satker ? { satkerId: satker.id } : {}), konfirmasi: ketik.trim() } });
+      beri(`Akun ${u.nama} dihapus.`); selesai();
+    } catch (e) { beri((e as Error).message, 'galat'); } finally { setMemuat(false); }
+  };
+  return (
+    <Jendela buka={!!u} tutup={tutup} judul="Hapus akun permanen?" lebar="max-w-md"
+      kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol>
+        <Tombol varian="bahaya" ikon={<Trash2 className="size-4" />} memuat={memuat} disabled={!cocok} onClick={kirim}>Hapus akun</Tombol></>}>
+      {u && (
+        <div className="space-y-4 text-sm">
+          <div className="flex items-start gap-3 rounded-2xl bg-bata-muda p-3 text-bata">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+            <p>Akun <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
+              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
+          </div>
+          <p className="text-tinta-2">Jika hanya ingin menghentikan akses sementara, pakai <b>Nonaktifkan</b>.</p>
+          <Isian label={`Ketik ${label} "${u.username}" untuk konfirmasi`} value={ketik} onChange={(e) => setKetik(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') kirim(); }} autoFocus autoComplete="off" spellCheck={false} />
+        </div>
+      )}
+    </Jendela>
   );
 }
 

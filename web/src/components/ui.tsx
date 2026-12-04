@@ -1,5 +1,6 @@
 /** Komponen tampilan dasar yang dipakai di seluruh aplikasi. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
 import { useKunciGulir } from '../lib/kunciGulir';
 import { AnimatePresence, motion, animate } from 'motion/react';
 import { AlertTriangle, Check, Eye, EyeOff, Info, Loader2, X } from 'lucide-react';
@@ -159,10 +160,11 @@ export function Jendela({ buka, tutup, judul, children, lebar = 'max-w-lg', kaki
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') tutup(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [buka, tutup]);
-  return (
+  // Dirender ke <body> (portal) agar tidak ikut tergeser/terpotong oleh panel samping yang punya transform
+  return createPortal(
     <AnimatePresence>
       {buka && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className="absolute inset-0 bg-tinta/35 backdrop-blur-[3px]" onClick={tutup} />
           <motion.div role="dialog" aria-modal="true"
             initial={{ opacity: 0, y: 40, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.97 }}
@@ -179,7 +181,8 @@ export function Jendela({ buka, tutup, judul, children, lebar = 'max-w-lg', kaki
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
