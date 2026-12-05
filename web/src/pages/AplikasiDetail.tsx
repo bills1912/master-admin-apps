@@ -490,7 +490,7 @@ function PanelPengguna({ a, satker, tutup }: { a: Aplikasi; satker: SatkerApp | 
   return (
     <AnimatePresence>
       {satker && (
-        <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }}>
           <div className="absolute inset-0 bg-tinta/25" onClick={tutup} />
           <motion.aside initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 36 }}
             className="absolute inset-y-0 right-0 flex w-full max-w-xl flex-col bg-kartu shadow-2xl">
