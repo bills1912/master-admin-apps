@@ -54,13 +54,13 @@ export interface InfoApp {
   /** versi aplikasi (package.json) dan kode commit build Railway */
   versi?: string | null; komit?: string | null;
   jumlahSatker: number; jumlahSatkerAktif?: number; jumlahPengguna: number; aktivitasTerakhir?: string | null;
-  kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan';
+  kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan' | 'tidak';
   /** false = aplikasi tanpa satker (mis. Tempa) */
   multiSatker?: boolean;
   /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, kunci-integrasi, sso-pengguna, batal-undangan, progres */
   fitur?: string[];
   /** 'seluler' = backend aplikasi seluler */
-  jenis?: 'web' | 'seluler';
+  jenis?: 'web' | 'seluler' | 'desktop';
   /** isian identitas akun saat membuat pengguna (bawaan: username) */
   isianAkun?: { label: string; bantuan?: string; jenis?: 'email' | 'teks' };
   logo?: string;

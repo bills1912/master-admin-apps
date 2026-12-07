@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { Activity, AlertTriangle, ArrowRight, Building2, CheckCircle2, ExternalLink, Loader2, Plus, RefreshCw, Smartphone, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Building2, CheckCircle2, ExternalLink, Loader2, Plus, RefreshCw, Monitor, Smartphone, Users } from 'lucide-react';
 import { api, pakaiSatker, type Aplikasi } from '../lib/api';
 import { useSesi } from '../lib/sesi';
 import { tanggal } from '../lib/format';
@@ -106,7 +106,7 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 title={a.nama} className="line-clamp-2 min-w-0 font-display text-lg leading-snug font-semibold">{a.nama}</h3>
             <ChipVersiAplikasi a={a} />
-            {a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}
+            {a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}{a.info?.jenis === 'desktop' && <Lencana warna="biru"><Monitor className="mr-1 inline size-3" />Desktop</Lencana>}
             {!a.aktif ? <Lencana>Nonaktif</Lencana> : memeriksa ? <Loader2 className="size-3.5 animate-spin text-tinta-2" /> : a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           </div>
           <div className="truncate text-xs text-tinta-2">{a.url.replace(/^https?:\/\//, '')}</div>
@@ -121,7 +121,7 @@ function KartuAplikasi({ a, memeriksa, buka }: { a: Aplikasi; memeriksa: boolean
       <div className="mt-3 text-[11px] text-tinta-2">Aktivitas terakhir: {tanggal(a.info?.aktivitasTerakhir ?? null, true)}</div>
       <div className="mt-4 flex gap-2">
         <Tombol kecil varian="kedua" className="flex-1" onClick={buka}>Kelola</Tombol>
-        {a.info?.jenis === 'seluler' ? <Tombol kecil className="flex-1" ikon={<Activity className="size-3.5" />} onClick={() => { sessionStorage.setItem('ma-tab-awal', 'pantauan'); buka(); }}>Pantauan</Tombol> :
+        {a.info?.jenis === 'seluler' || a.info?.jenis === 'desktop' ? <Tombol kecil className="flex-1" ikon={<Activity className="size-3.5" />} onClick={() => { sessionStorage.setItem('ma-tab-awal', 'pantauan'); buka(); }}>Pantauan</Tombol> :
         <Tombol kecil className="flex-1" memuat={membuka} disabled={!a.aktif || a.status !== 'ok'} ikon={<ExternalLink className="size-3.5" />}
           onClick={async () => { if (multi) { setPilihSatker(true); return; } setMembuka(true); try { await bukaAplikasi(a.id, null); } catch (e) { beri((e as Error).message, 'galat'); } finally { setMembuka(false); } }}>Buka</Tombol>}
       </div>

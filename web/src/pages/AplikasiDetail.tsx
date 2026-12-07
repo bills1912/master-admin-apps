@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, MonitorSmartphone,
+  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
@@ -80,12 +80,12 @@ export function DetailAplikasi() {
   return (
     <>
       <Link to="/aplikasi" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-tinta-2 hover:text-hutan"><ArrowLeft className="size-4" />Aplikasi</Link>
-      <Judul judul={<span className="flex flex-wrap items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}<ChipVersiAplikasi a={a} className="text-[12px]" />{a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}</span>}
+      <Judul judul={<span className="flex flex-wrap items-center gap-3"><LogoAplikasi a={a} ukuran={40} />{a.nama}<ChipVersiAplikasi a={a} className="text-[12px]" />{a.info?.jenis === 'seluler' && <Lencana warna="biru"><Smartphone className="mr-1 inline size-3" />Seluler</Lencana>}{a.info?.jenis === 'desktop' && <Lencana warna="biru"><Monitor className="mr-1 inline size-3" />Desktop</Lencana>}</span>}
         sub={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{a.status === 'ok' ? <Lencana warna="hijau">Normal</Lencana> : a.status === 'galat' ? <Lencana warna="merah">Bermasalah</Lencana> : <Lencana>Belum dicek</Lencana>}
           <a href={a.url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{a.url.replace(/^https?:\/\//, '')}</a><span className="hidden sm:inline">· dicek {tanggal(a.dicekPada, true)}</span></span>}
         aksi={<>
           <Tombol varian="kedua" ikon={<RefreshCw className={cx('size-4', cek.isPending && 'animate-spin')} />} onClick={() => cek.mutate()} disabled={cek.isPending}>Periksa</Tombol>
-          {!pakaiSatker(a) && a.info?.jenis !== 'seluler' && <TombolBuka a={a} disabled={!siap}>Buka</TombolBuka>}
+          {!pakaiSatker(a) && (a.info?.jenis ?? 'web') === 'web' && <TombolBuka a={a} disabled={!siap}>Buka</TombolBuka>}
         </>} />
       {a.status === 'galat' && <div className="mb-5 rounded-2xl bg-bata-muda px-4 py-3 text-sm text-bata">{a.pesanStatus}</div>}
 
@@ -95,7 +95,7 @@ export function DetailAplikasi() {
           {tabs.map((k) => (
             <button key={k} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }} className="relative flex items-center gap-1.5 rounded-xl px-3.5 py-2 whitespace-nowrap">
               {tab === k && <motion.span layoutId="tab-aplikasi" className="absolute inset-0 rounded-xl bg-hutan" transition={{ type: 'spring', stiffness: 450, damping: 34 }} />}
-              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{TAB_INFO[k].label}</span>
+              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{k === 'pengguna' && a.info?.jenis === 'desktop' ? 'Laptop terpasang' : k === 'masuk' && a.info?.jenis === 'desktop' ? 'Login KipApp' : TAB_INFO[k].label}</span>
             </button>
           ))}
         </div>
@@ -269,7 +269,7 @@ function TabRingkasan({ a, pindah }: { a: Aplikasi; pindah: (t: Tab) => void }) 
 const WARNA_STATUS: Record<string, 'hijau' | 'emas' | 'merah' | 'abu'> = { sehat: 'hijau', baik: 'hijau', lambat: 'emas', bermasalah: 'merah', gangguan: 'merah', sepi: 'abu' };
 const NAMA_STATUS: Record<string, string> = { sehat: 'Sehat', baik: 'Baik', lambat: 'Lambat', bermasalah: 'Bermasalah', gangguan: 'Gangguan', sepi: 'Sepi' };
 
-function GrafikTrafik({ seri, satuan }: { seri: PantauanApp['seri']; satuan: 'jam' | 'hari' }) {
+function GrafikTrafik({ seri, satuan, desktop = false }: { seri: PantauanApp['seri']; satuan: 'jam' | 'hari'; desktop?: boolean }) {
   const [sorot, setSorot] = useState<number | null>(null);
   const maks = Math.max(1, ...seri.map((x) => x.permintaan));
   const W = 720, H = 180, kiri = 34, bawah = 22, lebar = (W - kiri) / Math.max(1, seri.length);
@@ -302,8 +302,8 @@ function GrafikTrafik({ seri, satuan }: { seri: PantauanApp['seri']; satuan: 'ja
       </svg>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-tinta-2">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-hutan" />Permintaan</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-bata" />Galat server</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-hutan" />{desktop ? 'Proses' : 'Permintaan'}</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-bata" />{desktop ? 'Gagal' : 'Galat server'}</span>
         {x && <span className="ml-auto font-medium text-tinta">{label(x.waktu)} · {x.permintaan} permintaan{x.galat ? ` · ${x.galat} galat` : ''}</span>}
       </div>
     </div>
@@ -350,7 +350,7 @@ function TabPantauan({ a }: { a: Aplikasi }) {
         </div>
         <Kartu className="p-5">
           <h3 className="mb-2 font-display text-lg font-semibold">Trafik per {d.satuan}</h3>
-          <GrafikTrafik seri={d.seri} satuan={d.satuan} />
+          <GrafikTrafik seri={d.seri} satuan={d.satuan} desktop={a.info?.jenis === 'desktop'} />
         </Kartu>
         <div className="grid gap-5 lg:grid-cols-3">
           <Kartu className="p-5 lg:col-span-2">
@@ -383,13 +383,13 @@ function TabPantauan({ a }: { a: Aplikasi }) {
           {d.galatTerakhir.length ? (
             <ul className="divide-y divide-garis/60 text-sm">{d.galatTerakhir.slice(0, 15).map((g, i) => (
               <li key={`${g.waktu}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
-                <span className="min-w-0"><Lencana warna={g.status >= 500 ? 'merah' : 'emas'}>{g.status}</Lencana> <code className="text-xs break-all">{g.metode} {g.path}</code>
+                <span className="min-w-0"><Lencana warna={g.status >= 500 ? 'merah' : 'emas'}>{a.info?.jenis === 'desktop' ? 'Gagal' : g.status}</Lencana> <code className="text-xs break-all">{g.metode} {g.path}</code>
                   <span className="text-xs text-tinta-2"> · {g.fitur}{g.pesan ? ` · ${g.pesan}` : ''}</span></span>
                 <span className="text-xs whitespace-nowrap text-tinta-2">{tanggal(g.waktu, true)}</span>
               </li>
             ))}</ul>
           ) : <p className="flex items-center gap-2 text-sm text-daun"><CheckCircle2 className="size-4" />Tidak ada galat tercatat.</p>}
-          <p className="mt-3 text-xs text-tinta-2">Pemantauan berjalan sejak {tanggal(d.aktifSejak, true)} (server terakhir dinyalakan). Data per jam disimpan 35 hari; isi permintaan tidak pernah disimpan.</p>
+          <p className="mt-3 text-xs text-tinta-2">{a.info?.jenis === 'desktop' ? 'Data dikirim aplikasi di tiap laptop (bila pengguna mengizinkan) dan disimpan 120 hari; isi kegiatan, password, dan token tidak pernah dikirim.' : `Pemantauan berjalan sejak ${tanggal(d.aktifSejak, true)} (server terakhir dinyalakan). Data per jam disimpan 35 hari; isi permintaan tidak pernah disimpan.`}</p>
         </Kartu>
       </>}
     </div>
@@ -517,6 +517,8 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
   const [baru, setBaru] = useState({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin' });
   const [rahasia, setRahasia] = useState<{ judul: string; nilai: string; ket: string } | null>(null);
   const viaUndangan = a.info?.caraBuatPengguna === 'undangan';
+  // Aplikasi desktop (mis. KipApp Agent): "pengguna" = instalasi di laptop; tidak dibuat dari sini, tanpa password/peran
+  const tanpaAkun = a.info?.caraBuatPengguna === 'tidak';
   const akun = a.info?.isianAkun;
   const sso = punya(a, 'sso-pengguna');
   const segar = () => { qc.invalidateQueries({ queryKey: kunci }); qc.invalidateQueries({ queryKey: ['satker', a.id] }); qc.invalidateQueries({ queryKey: ['statistik', a.id] }); };
@@ -550,7 +552,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <AnimatePresence initial={false} mode="popLayout">
-          {!form && <motion.div key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Tombol kecil ikon={<UserPlus className="size-4" />} onClick={() => setForm(true)}>{viaUndangan ? 'Undang pengguna' : 'Tambah pengguna'}</Tombol></motion.div>}
+          {!form && !tanpaAkun && <motion.div key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Tombol kecil ikon={<UserPlus className="size-4" />} onClick={() => setForm(true)}>{viaUndangan ? 'Undang pengguna' : 'Tambah pengguna'}</Tombol></motion.div>}
         </AnimatePresence>
         {(q.data?.length ?? 0) > 6 && (
           <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl border border-garis bg-white px-2.5 sm:max-w-xs"><Search className="size-3.5 shrink-0 text-tinta-2" />
@@ -584,10 +586,10 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                 <span className={cx('grid size-9 shrink-0 place-items-center rounded-full font-bold text-white', u.undangan ? 'bg-tinta-2/40' : u.aktif ? 'bg-kuningan' : 'bg-tinta-2/50')}>{u.nama.slice(0, 1).toUpperCase()}</span>
                 <div className="min-w-0 flex-1 basis-40">
                   <div className="flex flex-wrap items-center gap-1.5"><span className="font-semibold">{u.nama}</span>
-                    {u.undangan ? <Lencana>Undangan · {namaPeran(u.peran)}</Lencana> : u.menunggu ? <Lencana warna="emas">Menunggu</Lencana> : !u.aktif ? <Lencana warna="merah">Nonaktif</Lencana> : u.terkunci ? <Lencana warna="emas">Terkunci</Lencana> : null}</div>
-                  <div className="truncate text-xs text-tinta-2">{u.username}{u.loginTerakhir ? ` · masuk ${tanggal(u.loginTerakhir, true)}` : ''}{u.keterangan ? ` · ${u.keterangan}` : ''}</div>
+                    {u.undangan ? <Lencana>Undangan · {namaPeran(u.peran)}</Lencana> : u.menunggu ? <Lencana warna="emas">Menunggu</Lencana> : !u.aktif ? <Lencana warna="merah">{tanpaAkun ? 'Pengiriman dijeda' : 'Nonaktif'}</Lencana> : u.terkunci ? <Lencana warna="emas">Terkunci</Lencana> : null}</div>
+                  <div className="truncate text-xs text-tinta-2">{u.username}{u.loginTerakhir ? ` · ${tanpaAkun ? 'lapor terakhir' : 'masuk'} ${tanggal(u.loginTerakhir, true)}` : ''}{u.keterangan ? ` · ${u.keterangan}` : ''}</div>
                 </div>
-                {!u.undangan && peran.length > 1 && <Pilih kecil className="w-full sm:w-[140px]" nilai={u.peran} ubah={(v) => ubah(u, { peran: v })} ariaLabel={`Peran ${u.nama}`} lebarMenu={260}
+                {!u.undangan && !tanpaAkun && peran.length > 1 && <Pilih kecil className="w-full sm:w-[140px]" nilai={u.peran} ubah={(v) => ubah(u, { peran: v })} ariaLabel={`Peran ${u.nama}`} lebarMenu={260}
                   opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
               </div>
               {u.progres && (
@@ -601,8 +603,9 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                 {u.undangan ? (punya(a, 'batal-undangan') && <Tombol kecil varian="hantu" ikon={<XCircle className="size-3.5" />} onClick={() => batal(u)}>Batalkan undangan</Tombol>) : <>
                   {sso && u.aktif && <TombolBuka kecil a={a} satkerId={satker?.id ?? null} penggunaId={u.id}>Masuk sebagai</TombolBuka>}
                   {u.terkunci && <Tombol kecil varian="hantu" ikon={<Unlock className="size-3.5" />} onClick={() => ubah(u, { bukaKunci: true })}>Buka kunci</Tombol>}
-                  <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>
-                  {u.menunggu ? <Tombol kecil varian="hantu" ikon={<CheckCircle2 className="size-3.5" />} onClick={() => ubah(u, { aktif: true })}>Setujui</Tombol>
+                  {!tanpaAkun && <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>}
+                  {tanpaAkun ? <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, u.aktif ? `Jeda pengiriman KipApp di laptop ${u.nama}? Agen tetap membuat draf, tetapi tidak mengirim apa pun sampai dilanjutkan.` : undefined)}>{u.aktif ? 'Jeda pengiriman' : 'Lanjutkan pengiriman'}</Tombol>
+                  : u.menunggu ? <Tombol kecil varian="hantu" ikon={<CheckCircle2 className="size-3.5" />} onClick={() => ubah(u, { aktif: true })}>Setujui</Tombol>
                     : <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, `${u.aktif ? 'Nonaktifkan' : 'Aktifkan'} akun ${u.nama}?`)}>{u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</Tombol>}
                   {punya(a, 'hapus-pengguna') && <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => setHapus(u)}>Hapus</Tombol>}
                 </>}
@@ -635,15 +638,15 @@ function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; s
     } catch (e) { beri((e as Error).message, 'galat'); } finally { setMemuat(false); }
   };
   return (
-    <Jendela buka={!!u} tutup={tutup} judul="Hapus akun permanen?" lebar="max-w-md"
+    <Jendela buka={!!u} tutup={tutup} judul={a.info?.jenis === 'desktop' ? 'Hapus data instalasi?' : 'Hapus akun permanen?'} lebar="max-w-md"
       kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol>
         <Tombol varian="bahaya" ikon={<Trash2 className="size-4" />} memuat={memuat} disabled={!cocok} onClick={kirim}>Hapus akun</Tombol></>}>
       {u && (
         <div className="space-y-4 text-sm">
           <div className="flex items-start gap-3 rounded-2xl bg-bata-muda p-3 text-bata">
             <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-            <p>Akun <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
-              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
+            <p>{a.info?.jenis === 'desktop' ? 'Data instalasi' : 'Akun'} <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
+              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'desktop' ? ' Riwayat lapornya ikut terhapus. Aplikasi di laptop tetap terpasang dan akan muncul lagi saat melapor berikutnya; pakai Jeda pengiriman untuk menghentikannya.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
           </div>
           <p className="text-tinta-2">Jika hanya ingin menghentikan akses sementara, pakai <b>Nonaktifkan</b>.</p>
           <Isian label={`Ketik ${label} "${u.username}" untuk konfirmasi`} value={ketik} onChange={(e) => setKetik(e.target.value)}
