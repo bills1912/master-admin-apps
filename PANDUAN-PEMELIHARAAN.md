@@ -28,6 +28,7 @@ Rahasia tidak pernah ditampilkan lagi setelah disimpan. Bila lupa, buat rahasia 
 | Menambah pengguna | Aplikasi → pilih aplikasi → baris satker → *Pengguna* → *Tambah pengguna*. Password sementara (Auto POK) atau tautan undangan (Seemitra) muncul **sekali** — salin dan berikan langsung |
 | Reset password pengguna | Panel pengguna → *Reset password* |
 | Masuk ke aplikasi sebagai master | Tombol *Buka* (di kartu aplikasi atau di baris satker) |
+| Mematikan fitur untuk satker / peran / pengguna tertentu | Aplikasi → pilih aplikasi → tab **Kendali fitur** → sakelar (untuk semua) atau *Atur khusus* |
 | Melihat siapa melakukan apa | Menu **Riwayat** (Master Admin) atau tab *Riwayat* di detail aplikasi |
 
 ## 4. Bila ada masalah

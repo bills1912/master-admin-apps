@@ -10,10 +10,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
-  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
+  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
-  api, pakaiSatker, punya, type Aplikasi, type Angka, type IsianPengaturan, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
+  api, pakaiSatker, punya, type Aplikasi, type Angka, type FiturApp, type IsianPengaturan, type KendaliFitur, type PengecualianFitur, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
 } from '../lib/api';
 import { tanggal } from '../lib/format';
 import { Isian, Jendela, Judul, Kartu, Kosong, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
@@ -22,7 +22,7 @@ import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
@@ -31,6 +31,7 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   sesi: { label: 'Sesi aktif', ikon: <MonitorSmartphone className="size-4" /> },
   masuk: { label: 'Catatan masuk', ikon: <LogIn className="size-4" /> },
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
+  fitur: { label: 'Kendali fitur', ikon: <ToggleRight className="size-4" /> },
   pengaturan: { label: 'Pengaturan', ikon: <Settings2 className="size-4" /> },
   integrasi: { label: 'Integrasi Auto POK', ikon: <Plug className="size-4" /> },
   kunci: { label: 'Kunci integrasi', ikon: <KeyRound className="size-4" /> },
@@ -66,6 +67,7 @@ export function DetailAplikasi() {
     if (punya(a, 'sesi')) t.push('sesi');
     if (punya(a, 'log-masuk')) t.push('masuk');
     if (punya(a, 'riwayat')) t.push('riwayat');
+    if (punya(a, 'kendali-fitur')) t.push('fitur');
     if (punya(a, 'pengaturan')) t.push('pengaturan');
     if (punya(a, 'integrasi-pok')) t.push('integrasi');
     if (punya(a, 'kunci-integrasi')) t.push('kunci');
@@ -111,6 +113,7 @@ export function DetailAplikasi() {
             {tab === 'sesi' && <TabSesi a={a} />}
             {tab === 'masuk' && <TabLogMasuk a={a} />}
             {tab === 'riwayat' && <TabRiwayat a={a} />}
+            {tab === 'fitur' && <TabFitur a={a} />}
             {tab === 'pengaturan' && <TabPengaturan a={a} />}
             {tab === 'integrasi' && <TabIntegrasiPok a={a} />}
             {tab === 'kunci' && <TabKunci a={a} />}
@@ -731,6 +734,162 @@ function TabRiwayat({ a }: { a: Aplikasi }) {
 }
 
 /* ===================== Pengaturan (formulir dari skema aplikasi) ===================== */
+/* ===================== Kendali fitur ===================== */
+/** Urutan berlaku (paling khusus menang): pengguna › satker + peran › satker › peran › semua. Bila seimbang, "nonaktif" menang. */
+function TabFitur({ a }: { a: Aplikasi }) {
+  const qc = useQueryClient(); const { beri } = useNotif();
+  const q = useQuery({ queryKey: ['kendali-fitur', a.id], queryFn: () => api<KendaliFitur>(`/aplikasi/${a.id}/kendali-fitur`) });
+  const [atur, setAtur] = useState<string | null>(null);
+  const [cari, setCari] = useState('');
+  const simpan = useMutation({
+    mutationFn: (b: { kode: string; aktif: boolean; pengecualian: PengecualianFitur[] }) => api(`/aplikasi/${a.id}/kendali-fitur`, { method: 'PATCH', body: b }),
+    onSuccess: () => { beri('Kendali fitur disimpan. Berlaku pada permintaan berikutnya.'); qc.invalidateQueries({ queryKey: ['kendali-fitur', a.id] }); },
+    onError: (e: Error) => beri(e.message, 'galat'),
+  });
+  if (q.isLoading) return <Memuat />;
+  if (q.isError) return <Kartu className="p-6 text-sm text-bata">{(q.error as Error).message}</Kartu>;
+  const d = q.data!;
+  const kata = cari.trim().toLowerCase();
+  const daftar = d.fitur.filter((f) => !kata || `${f.nama} ${f.keterangan ?? ''} ${f.grup ?? ''}`.toLowerCase().includes(kata));
+  const grup = [...new Set(daftar.map((f) => f.grup || 'Umum'))];
+  const nonaktif = d.fitur.filter((f) => !f.aktif).length, khusus = d.fitur.filter((f) => f.pengecualian.length).length;
+  const fiturAtur = d.fitur.find((f) => f.kode === atur) ?? null;
+  const satuan = a.info?.jenis === 'desktop' ? 'laptop' : 'pengguna';
+  const urutan = [d.cakupan.includes('pengguna') && satuan, d.cakupan.includes('satker') && d.cakupan.includes('peran') && 'satker + peran',
+    d.cakupan.includes('satker') && 'satker', d.cakupan.includes('peran') && 'peran'].filter(Boolean) as string[];
+  const cakupanTeks = [d.cakupan.includes('satker') && 'satker', d.cakupan.includes('peran') && 'peran', d.cakupan.includes('pengguna') && (a.info?.jenis === 'desktop' ? 'laptop' : 'pengguna')].filter(Boolean).join(', ');
+  return (
+    <div className="space-y-5">
+      <Kartu className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-2xl">
+            <h3 className="font-display text-lg font-semibold">Kendali fitur {a.nama}</h3>
+            <p className="mt-1 text-sm text-tinta-2">Matikan fitur untuk semua, lalu buka lagi untuk {cakupanTeks || 'pihak tertentu'} — atau sebaliknya. {urutan.length > 1 && <> Pengaturan yang paling khusus yang berlaku: {urutan.map((u, i) => <span key={u}><b>{u}</b> › </span>)}<b>semua</b>.</>}</p>
+            {d.catatan && <p className="mt-2 text-xs text-tinta-2">{d.catatan}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs"><Lencana warna={nonaktif ? 'merah' : 'hijau'}>{nonaktif ? `${nonaktif} nonaktif untuk semua` : 'Semua fitur aktif'}</Lencana>{khusus > 0 && <Lencana warna="emas">{khusus} dengan pengecualian</Lencana>}</div>
+        </div>
+        {d.fitur.length > 8 && (
+          <div className="relative mt-4 sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tinta-2" />
+            <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari fitur…" className="h-11 w-full rounded-xl border border-garis bg-white pl-9 pr-3 text-sm outline-none focus:border-hutan focus:ring-4 focus:ring-hutan/10" /></div>
+        )}
+      </Kartu>
+      {grup.map((g, gi) => (
+        <motion.div key={g} {...urut(gi)}>
+          <Kartu className="p-2 sm:p-3">
+            <h4 className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-tinta-2">{g}</h4>
+            <ul className="divide-y divide-garis">
+              {daftar.filter((f) => (f.grup || 'Umum') === g).map((f) => {
+                const mati = f.pengecualian.filter((p) => !p.aktif).length, hidup = f.pengecualian.length - mati;
+                return (
+                  <li key={f.kode} className="flex flex-wrap items-center gap-3 px-3 py-3">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{f.nama}{!f.aktif && <Lencana warna="merah">Nonaktif</Lencana>}
+                        {mati > 0 && <Lencana warna="merah">{mati} dimatikan khusus</Lencana>}{hidup > 0 && <Lencana warna="hijau">{hidup} dibuka khusus</Lencana>}</p>
+                      {f.keterangan && <p className="mt-0.5 text-xs text-tinta-2">{f.keterangan}</p>}
+                      {f.catatan && <p className="mt-0.5 text-xs text-[#8a6320]">{f.catatan}</p>}
+                    </div>
+                    <Tombol kecil varian="kedua" ikon={<Users className="size-3.5" />} onClick={() => setAtur(f.kode)}>Atur khusus</Tombol>
+                    <Sakelar nilai={f.aktif} disabled={simpan.isPending} ariaLabel={`${f.nama}: aktif untuk semua`}
+                      ubah={(v) => simpan.mutate({ kode: f.kode, aktif: v, pengecualian: f.pengecualian })} />
+                  </li>
+                );
+              })}
+            </ul>
+          </Kartu>
+        </motion.div>
+      ))}
+      {!daftar.length && <Kartu className="p-8 text-center text-sm text-tinta-2">Tidak ada fitur yang cocok.</Kartu>}
+      <JendelaFitur a={a} d={d} f={fiturAtur} tutup={() => setAtur(null)} memuat={simpan.isPending}
+        simpan={(b) => simpan.mutate(b, { onSuccess: () => setAtur(null) })} />
+    </div>
+  );
+}
+
+function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
+  a: Aplikasi; d: KendaliFitur; f: FiturApp | null; tutup: () => void; memuat: boolean;
+  simpan: (b: { kode: string; aktif: boolean; pengecualian: PengecualianFitur[] }) => void;
+}) {
+  const pakaiS = d.cakupan.includes('satker'), pakaiP = d.cakupan.includes('peran'), pakaiU = d.cakupan.includes('pengguna');
+  const desktop = a.info?.jenis === 'desktop';
+  const [aktif, setAktif] = useState(true);
+  const [daftar, setDaftar] = useState<PengecualianFitur[]>([]);
+  const [baru, setBaru] = useState<{ satkerId: number; peran: string; penggunaId: string; aktif: boolean }>({ satkerId: 0, peran: '', penggunaId: '', aktif: false });
+  useEffect(() => {
+    if (!f) return;
+    setAktif(f.aktif); setDaftar(f.pengecualian.map((p) => ({ ...p })));
+    setBaru({ satkerId: 0, peran: '', penggunaId: '', aktif: !f.aktif });
+  }, [f]);
+  const satker = useQuery({ queryKey: ['satker', a.id], enabled: !!f && pakaiS, queryFn: () => api<SatkerApp[]>(`/aplikasi/${a.id}/satker`) });
+  const sumberU = pakaiS ? (baru.satkerId ? `/aplikasi/${a.id}/satker/${baru.satkerId}/pengguna` : null) : `/aplikasi/${a.id}/pengguna`;
+  const pengguna = useQuery({ queryKey: ['pengguna-fitur', a.id, sumberU], enabled: !!f && pakaiU && !!sumberU, queryFn: () => api<PenggunaApp[]>(sumberU!) });
+  const namaSatker = (id?: number | null) => (id ? satker.data?.find((s) => s.id === id)?.nama ?? `Satker #${id}` : null);
+  const namaPeran = (k?: string | null) => (k ? d.peran.find((p) => p.kode === k)?.nama ?? k : null);
+  const uraian = (p: PengecualianFitur) => [namaSatker(p.satkerId), namaPeran(p.peran), p.penggunaId != null ? (p.label || `${desktop ? 'Laptop' : 'Pengguna'} #${p.penggunaId}`) : null].filter(Boolean).join(' · ');
+  const opsiU = (pengguna.data ?? []).filter((u) => !u.undangan && (!baru.peran || u.peran === baru.peran));
+  const kunciP = (p: PengecualianFitur) => `${p.satkerId ?? ''}|${p.peran ?? ''}|${p.penggunaId ?? ''}`;
+  const kosongBaru = !baru.satkerId && !baru.peran && !baru.penggunaId;
+  const tambah = () => {
+    const u = opsiU.find((x) => String(x.id) === baru.penggunaId);
+    const p: PengecualianFitur = {
+      satkerId: baru.satkerId || null, peran: baru.peran || null, aktif: baru.aktif,
+      penggunaId: baru.penggunaId ? (typeof u?.id === 'number' ? u.id : baru.penggunaId) : null,
+      label: u ? `${u.nama}${u.username && u.username !== u.nama ? ` (${u.username})` : ''}` : null,
+    };
+    setDaftar((l) => [...l.filter((x) => kunciP(x) !== kunciP(p)), p]);
+    setBaru((b) => ({ ...b, penggunaId: '' }));
+  };
+  const berubah = !!f && (aktif !== f.aktif || JSON.stringify(daftar) !== JSON.stringify(f.pengecualian));
+  return (
+    <Jendela buka={!!f} tutup={tutup} lebar="max-w-2xl" judul={f ? `Atur fitur: ${f.nama}` : ''}
+      kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol><Tombol memuat={memuat} disabled={!berubah} onClick={() => f && simpan({ kode: f.kode, aktif, pengecualian: daftar })}>Simpan</Tombol></>}>
+      {f && (
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-garis p-4">
+            <span><span className="block text-sm font-semibold">Aktif untuk semua</span><span className="text-xs text-tinta-2">Berlaku bagi yang tidak punya pengaturan khusus di bawah.</span></span>
+            <Sakelar nilai={aktif} ubah={setAktif} ariaLabel="Aktif untuk semua" />
+          </div>
+
+          <div>
+            <h4 className="mb-2 text-sm font-semibold">Pengaturan khusus ({daftar.length})</h4>
+            {daftar.length === 0 ? <p className="rounded-2xl bg-kertas-2 p-4 text-sm text-tinta-2">Belum ada. Semua mengikuti pengaturan “aktif untuk semua”.</p> : (
+              <ul className="divide-y divide-garis rounded-2xl border border-garis">
+                {daftar.map((p) => (
+                  <li key={kunciP(p)} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1 basis-48 text-sm font-semibold [overflow-wrap:anywhere]">{uraian(p)}</span>
+                    <button type="button" onClick={() => setDaftar((l) => l.map((x) => (kunciP(x) === kunciP(p) ? { ...x, aktif: !x.aktif } : x)))}>
+                      <Lencana warna={p.aktif ? 'hijau' : 'merah'}>{p.aktif ? 'Aktif' : 'Nonaktif'} · ubah</Lencana></button>
+                    <button type="button" aria-label="Hapus pengaturan khusus" className="rounded-lg p-1.5 text-tinta-2 hover:bg-bata-muda hover:text-bata" onClick={() => setDaftar((l) => l.filter((x) => kunciP(x) !== kunciP(p)))}><Trash2 className="size-4" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-dashed border-garis p-4">
+            <h4 className="mb-3 text-sm font-semibold">Tambah pengaturan khusus</h4>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {pakaiS && <Pilih label="Satker" nilai={baru.satkerId} ubah={(v) => setBaru((b) => ({ ...b, satkerId: v, penggunaId: '' }))}
+                opsi={[{ nilai: 0, label: 'Semua satker' }, ...(satker.data ?? []).map((s) => ({ nilai: s.id, label: s.nama, teks: s.nama, keterangan: s.kode }))]} />}
+              {pakaiP && d.peran.length > 1 && <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru((b) => ({ ...b, peran: v, penggunaId: '' }))}
+                opsi={[{ nilai: '', label: 'Semua peran' }, ...d.peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))]} />}
+              {pakaiU && <Pilih label={desktop ? 'Laptop / pegawai (opsional)' : 'Pengguna (opsional)'} nilai={baru.penggunaId} disabled={!sumberU}
+                placeholder={!sumberU ? 'Pilih satker dulu' : pengguna.isLoading ? 'Memuat…' : 'Semua pengguna'}
+                ubah={(v) => setBaru((b) => ({ ...b, penggunaId: v }))}
+                opsi={[{ nilai: '', label: desktop ? 'Semua laptop' : 'Semua pengguna' }, ...opsiU.map((u) => ({ nilai: String(u.id), label: u.nama, teks: `${u.nama} ${u.username}`, keterangan: [u.username, namaPeran(u.peran)].filter(Boolean).join(' · ') }))]} />}
+              <div className="flex items-end justify-between gap-3 sm:col-span-2">
+                <label className="flex items-center gap-3 text-sm font-semibold"><Sakelar nilai={baru.aktif} ubah={(v) => setBaru((b) => ({ ...b, aktif: v }))} ariaLabel="Status khusus" />{baru.aktif ? 'Aktifkan untuk mereka' : 'Nonaktifkan untuk mereka'}</label>
+                <Tombol kecil ikon={<Plus className="size-4" />} disabled={kosongBaru} onClick={tambah}>Tambah</Tombol>
+              </div>
+            </div>
+            {kosongBaru && <p className="mt-2 text-xs text-tinta-2">Pilih setidaknya satu: {[pakaiS && 'satker', pakaiP && d.peran.length > 1 && 'peran', pakaiU && (desktop ? 'laptop' : 'pengguna')].filter(Boolean).join(', ')}.</p>}
+          </div>
+        </div>
+      )}
+    </Jendela>
+  );
+}
+
 function TabPengaturan({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['pengaturan', a.id], queryFn: () => api<SkemaPengaturan>(`/aplikasi/${a.id}/pengaturan`) });

@@ -8,13 +8,21 @@ Satu pusat kendali untuk seluruh aplikasi web saya — **satu-satunya akun Maste
 - menambah pengguna, mengganti peran, mereset password, dan menonaktifkan pengguna per satker;
 - membaca riwayat aktivitas, catatan masuk, dan sesi aktif setiap aplikasi (sesi bisa diakhiri);
 - mengubah pengaturan aplikasi (formulir dibangun dari skema yang dikirim aplikasi, mis. mode pendaftaran Tempa);
+- **kendali fitur**: menyalakan/mematikan fitur di dalam aplikasi untuk semua, per satker, per peran, atau per pengguna (lihat di bawah);
 - mengelola kunci integrasi Auto POK dan menyambungkan Seemitra Lite ↔ Auto POK **otomatis** (kunci tidak pernah lewat browser);
 - **masuk sekali** (SSO): tombol *Buka* / *Masuk sebagai* langsung membuka SATU akun nyata di aplikasi tujuan (bawaan: admin aktif pertama satker),
   ditandai "via Master Admin" di riwayat aplikasi, tanpa mengganggu sesi pemilik akun.
 
 Tab di halaman aplikasi mengikuti `fitur` yang diumumkan aplikasi di `/api/master/info`
-(`statistik`, `riwayat`, `log-masuk`, `sesi`, `pengaturan`, `integrasi-pok`, `kunci-integrasi`, `sso-pengguna`, `batal-undangan`, `progres`)
+(`statistik`, `riwayat`, `log-masuk`, `sesi`, `pengaturan`, `kendali-fitur`, `pantauan`, `hapus-pengguna`, `integrasi-pok`, `kunci-integrasi`, `sso-pengguna`, `batal-undangan`, `progres`)
 dan `multiSatker` (false = tanpa satker, mis. Tempa). Aplikasi baru cukup mengumumkan fiturnya.
+
+### Kendali fitur (`kendali-fitur`)
+- `GET /api/master/kendali-fitur` → `{ cakupan: ['satker'|'peran'|'pengguna'], peran: [{kode,nama}], fitur: [{ kode, nama, keterangan, grup, aktif, pengecualian: [{ satkerId?, peran?, penggunaId?, aktif, label? }] }] }`
+- `PATCH /api/master/kendali-fitur` `{ kode, aktif, pengecualian }` → simpan satu fitur.
+- Penilaian di aplikasi: pengecualian yang **paling khusus** menang (pengguna = 4, satker = 2, peran = 1, dijumlah);
+  bila seimbang, *nonaktif* menang; tanpa pengecualian yang cocok berlaku `aktif`. Aplikasi wajib menegakkannya di **server**
+  (403 dengan `kode: 'FITUR_NONAKTIF'`) dan menyembunyikan menunya di tampilan.
 
 Dibuat dengan React 19 + TypeScript (Vite, Tailwind v4, motion) di sisi tampilan dan Express 5 + PostgreSQL di sisi server.
 

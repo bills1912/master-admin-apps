@@ -344,6 +344,24 @@ r.patch('/:id/pengaturan', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* ---------- Kendali fitur: aktif/nonaktif fitur aplikasi per satker, peran, atau pengguna ---------- */
+const Pengecualian = z.object({
+  satkerId: z.number().int().positive().nullish(), peran: z.string().regex(/^[a-z0-9_-]{1,30}$/).nullish(),
+  penggunaId: z.union([z.number().int(), z.string().regex(/^[\w.@:-]{1,80}$/)]).nullish(), aktif: z.boolean(), label: z.string().max(160).nullish(),
+}).strict().refine((x) => x.satkerId != null || x.peran != null || x.penggunaId != null, 'Pengecualian harus menyebut satker, peran, atau pengguna.');
+r.get('/:id/kendali-fitur', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kendali-fitur');
+  res.json(await ke(a, 'GET', '/api/master/kendali-fitur'));
+}));
+r.patch('/:id/kendali-fitur', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kendali-fitur');
+  const p = z.object({ kode: z.string().regex(/^[a-z0-9_-]{2,40}$/), aktif: z.boolean(), pengecualian: z.array(Pengecualian).max(300) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message?.startsWith('Pengecualian') ? p.error.issues[0].message : 'Data tidak valid.' });
+  await ke(a, 'PATCH', '/api/master/kendali-fitur', p.data);
+  await catat(req, 'ubah_kendali_fitur', a.nama, { fitur: p.data.kode, aktif: p.data.aktif, pengecualian: p.data.pengecualian.length });
+  res.json({ ok: true });
+}));
+
 /* ---------- Kunci integrasi (Auto POK) ---------- */
 const IzinKunci = z.enum(['baca', 'unggah', 'tetapkan']);
 r.get('/:id/kunci-integrasi', h(async (req, res) => {

@@ -16,7 +16,7 @@ const NAMA_AKSI: Record<string, string> = {
   tambah_satker: 'Tambah satker', ubah_satker: 'Ubah satker', aktifkan_satker: 'Aktifkan satker', nonaktifkan_satker: 'Nonaktifkan satker', tambah_satker_serentak: 'Tambah satker serentak',
   tambah_pengguna: 'Tambah pengguna', ubah_pengguna: 'Ubah pengguna', reset_password_pengguna: 'Reset password pengguna', hapus_pengguna: 'Hapus akun pengguna',
   tambah_akun_master: 'Tambah akun master', ubah_akun_master: 'Ubah akun master', batal_undangan: 'Batalkan undangan',
-  akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi',
+  akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi', ubah_kendali_fitur: 'Ubah kendali fitur aplikasi',
   buat_kunci_integrasi: 'Buat kunci integrasi', ubah_kunci_integrasi: 'Ubah izin kunci integrasi', cabut_kunci_integrasi: 'Cabut kunci integrasi',
   hubungkan_auto_pok: 'Hubungkan Auto POK', putuskan_auto_pok: 'Putuskan Auto POK',
 };
