@@ -78,7 +78,7 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
         {MENU.map((m) => (
           <Tip key={m.ke} teks={m.label} aktif={!!ciut}>
             <NavLink to={m.ke} end={m.ke === '/'} onClick={tutup} aria-label={m.label}
-              className={({ isActive }) => cx('relative flex h-11 items-center gap-3 rounded-xl px-[15px] text-[14px] font-medium transition-colors',
+              className={({ isActive }) => cx('relative flex h-11 items-center gap-3 rounded-xl text-[14px] font-medium transition-colors', ciut ? 'justify-center px-0' : 'px-[15px]',
                 isActive ? 'text-hutan' : 'text-kertas/75 hover:bg-kertas/10 hover:text-kertas')}>
               {({ isActive }) => (<>
                 {isActive && <motion.span layoutId="menu-aktif" className="absolute inset-0 rounded-xl bg-kertas shadow" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
@@ -94,7 +94,7 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
             {daftar.data.map((a) => (
               <Tip key={a.id} teks={`${a.nama}${a.status === 'galat' ? ' — bermasalah' : ''}`} aktif={!!ciut}>
                 <NavLink to={`/aplikasi/${a.id}`} onClick={tutup} aria-label={a.nama}
-                  className={({ isActive }) => cx('flex h-10 items-center gap-3 rounded-xl px-[15px] text-[13px] transition-colors', isActive ? 'bg-kertas/15 text-kertas' : 'text-kertas/70 hover:bg-kertas/10 hover:text-kertas')}>
+                  className={({ isActive }) => cx('flex h-10 items-center gap-3 rounded-xl text-[13px] transition-colors', ciut ? 'justify-center px-0' : 'px-[15px]', isActive ? 'bg-kertas/15 text-kertas' : 'text-kertas/70 hover:bg-kertas/10 hover:text-kertas')}>
                   <LogoAplikasi a={a} ukuran={20} status gelap />
                   <Teks ciut={ciut} className="truncate">{a.nama}</Teks>
                 </NavLink>
