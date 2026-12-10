@@ -548,6 +548,20 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
     if (!(await tanya({ judul: 'Batalkan undangan?', teks: `Tautan undangan untuk ${u.nama} tidak bisa dipakai lagi.`, bahaya: true, ya: 'Batalkan' }))) return;
     try { await api(`/aplikasi/${a.id}/undangan/batal`, { body: { id: u.id } }); beri('Undangan dibatalkan.'); segar(); } catch (e) { beri((e as Error).message, 'galat'); }
   };
+  const kelolaUndangan = punya(a, 'kelola-undangan');
+  const idUndangan = (u: PenggunaApp) => ({ id: Number(u.id), ...(satker ? { satkerId: satker.id } : {}) });
+  const hapusUndangan = async (u: PenggunaApp) => {
+    if (!(await tanya({ judul: 'Hapus undangan?', teks: `Undangan untuk ${u.nama} dihapus permanen dan tautannya tidak bisa dipakai lagi.`, bahaya: true, ya: 'Hapus' }))) return;
+    try { await api(`/aplikasi/${a.id}/undangan/hapus`, { body: idUndangan(u) }); beri('Undangan dihapus.'); segar(); } catch (e) { beri((e as Error).message, 'galat'); }
+  };
+  const tautanBaru = async (u: PenggunaApp) => {
+    if (!(await tanya({ judul: 'Buat tautan undangan baru?', teks: `Demi keamanan, tautan lama tidak disimpan dan tidak bisa ditampilkan lagi. Tautan baru akan dibuat untuk ${u.nama} dan tautan lama langsung tidak berlaku. Masa berlakunya juga diperpanjang.`, ya: 'Buat tautan baru' }))) return;
+    try {
+      const r = await api<{ tautanUndangan: string; berlakuJam?: number }>(`/aplikasi/${a.id}/undangan/tautan`, { body: idUndangan(u) });
+      setRahasia({ judul: 'Tautan undangan baru', nilai: r.tautanUndangan, ket: `Kirim tautan ini ke ${u.nama}. Tautan sebelumnya sudah tidak berlaku. Berlaku ${r.berlakuJam ?? 72} jam.` });
+      segar();
+    } catch (e) { beri((e as Error).message, 'galat'); }
+  };
   const daftar = (q.data ?? []).filter((u) => { const k = cari.trim().toLowerCase(); return !k || u.nama.toLowerCase().includes(k) || u.username.toLowerCase().includes(k); });
   const namaPeran = (k: string) => peran.find((p) => p.kode === k)?.nama ?? k;
 
@@ -603,7 +617,10 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                 </div>
               )}
               <div className="mt-2 flex flex-wrap justify-end gap-1">
-                {u.undangan ? (punya(a, 'batal-undangan') && <Tombol kecil varian="hantu" ikon={<XCircle className="size-3.5" />} onClick={() => batal(u)}>Batalkan undangan</Tombol>) : <>
+                {u.undangan ? (kelolaUndangan ? <>
+                  <Tombol kecil varian="hantu" ikon={<Copy className="size-3.5" />} onClick={() => tautanBaru(u)}>Salin tautan baru</Tombol>
+                  <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => hapusUndangan(u)}>Hapus undangan</Tombol>
+                </> : punya(a, 'batal-undangan') && <Tombol kecil varian="hantu" ikon={<XCircle className="size-3.5" />} onClick={() => batal(u)}>Batalkan undangan</Tombol>) : <>
                   {sso && u.aktif && <TombolBuka kecil a={a} satkerId={satker?.id ?? null} penggunaId={u.id}>Masuk sebagai</TombolBuka>}
                   {u.terkunci && <Tombol kecil varian="hantu" ikon={<Unlock className="size-3.5" />} onClick={() => ubah(u, { bukaKunci: true })}>Buka kunci</Tombol>}
                   {!tanpaAkun && <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>}

@@ -295,6 +295,26 @@ r.post('/:id/undangan/batal', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* Kelola undangan yang belum dipakai (fitur 'kelola-undangan'): hapus permanen, atau buat tautan baru.
+   Aplikasi hanya menyimpan hash tautan, jadi "salin ulang" selalu menghasilkan tautan baru (yang lama tidak berlaku). */
+const IdUndangan = z.object({ id: z.number().int(), satkerId: z.number().int().positive().optional() }).strict();
+r.post('/:id/undangan/hapus', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kelola-undangan');
+  const p = IdUndangan.safeParse(req.body);
+  if (!p.success || (multiSatker(a) && !p.data.satkerId)) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', '/api/master/undangan/hapus', p.data);
+  await catat(req, 'hapus_undangan', a.nama, p.data);
+  res.json({ ok: true });
+}));
+r.post('/:id/undangan/tautan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kelola-undangan');
+  const p = IdUndangan.safeParse(req.body);
+  if (!p.success || (multiSatker(a) && !p.data.satkerId)) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', '/api/master/undangan/tautan', p.data);
+  await catat(req, 'tautan_undangan_baru', a.nama, p.data);
+  res.json(hasil);
+}));
+
 /* ---------- Ringkasan angka ---------- */
 r.get('/:id/statistik', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'statistik');
