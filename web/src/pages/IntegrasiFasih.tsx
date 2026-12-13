@@ -15,7 +15,8 @@ import { Pilih, Sakelar } from '../components/Masukan';
 type Entri = { id?: string; nama: string; survei: string; periode: string; kedeputian: string; ro: string; kataKunci: string; aktif: boolean };
 type StatusSatker = { waktu: string; kegiatan: number; baru: number; sama: number; kosong: number; gagal: number; galat: string[] } | null;
 type StatusFasih = {
-  terhubung: boolean; aktif: boolean; url: string; adaToken: boolean; selangMenit: number; disimpan: string | null; oleh: string | null;
+  terhubung: boolean; aktif: boolean; url: string; adaToken: boolean; adaCookie: boolean; selangMenit: number;
+  sesi: { status: 'ok' | 'kedaluwarsa' | 'galat'; waktu: string; pesan: string } | null; disimpan: string | null; oleh: string | null;
   katalog: (Omit<Entri, 'kataKunci'> & { id: string; kataKunci: string[] })[];
   kedeputian: { kode: string; nama: string }[]; daftarRo: { kode: string; uraian: string }[];
   satker: { id: number; kode: string; nama: string; aktif: boolean; status: StatusSatker;
@@ -27,9 +28,9 @@ const entriKosong = (): Entri => ({ nama: '', survei: '', periode: '', kedeputia
 export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri, tanya } = useNotif();
   const q = useQuery({ queryKey: ['integrasi-fasih', a.id], queryFn: () => api<StatusFasih>(`/aplikasi/${a.id}/integrasi-fasih`) });
-  const [f, setF] = useState<{ aktif: boolean; url: string; token: string; selangMenit: number; katalog: Entri[] } | null>(null);
+  const [f, setF] = useState<{ aktif: boolean; url: string; token: string; cookie: string; selangMenit: number; katalog: Entri[] } | null>(null);
   useEffect(() => {
-    if (q.data && !f) setF({ aktif: q.data.aktif, url: q.data.url || 'https://', token: '', selangMenit: q.data.selangMenit,
+    if (q.data && !f) setF({ aktif: q.data.aktif, url: q.data.url || 'https://', token: '', cookie: '', selangMenit: q.data.selangMenit,
       katalog: q.data.katalog.map((e) => ({ ...e, kataKunci: e.kataKunci.join(', ') })) });
   }, [q.data, f]);
   const segar = () => qc.invalidateQueries({ queryKey: ['integrasi-fasih', a.id] });
@@ -69,13 +70,23 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
           </div>
           <div className="flex items-center gap-2 text-sm font-semibold"><Sakelar nilai={f!.aktif} ubah={(v) => setF({ ...f!, aktif: v })} ariaLabel="Aktifkan penarikan" />{f!.aktif ? 'Aktif' : 'Nonaktif'}</div>
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_260px_200px]">
-          <Isian label="Alamat API Fasih SM" value={f!.url} onChange={(e) => setF({ ...f!, url: e.target.value })} maxLength={500}
-            bantuan={<>Boleh memakai penanda <code>{'{survei}'}</code> <code>{'{periode}'}</code> <code>{'{wilayah}'}</code> <code>{'{prov}'}</code> <code>{'{kab}'}</code>. Tanpa penanda, ditambahkan sebagai <code>?survei=&periode=&wilayah=</code>.</>} />
-          <Isian label="Token akses" sandi value={f!.token} onChange={(e) => setF({ ...f!, token: e.target.value })} maxLength={4000}
-            bantuan={s.adaToken ? 'Tersimpan (terenkripsi). Kosongkan untuk memakai token yang sekarang.' : 'Dikirim sebagai Authorization: Bearer.'} />
+        {s.sesi?.status === 'kedaluwarsa' && (
+          <div className="mt-4 flex gap-2 rounded-xl bg-bata-muda px-3 py-2.5 text-sm text-bata">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <div><b>Sesi Fasih SM kedaluwarsa</b> ({tanggal(s.sesi.waktu, true)}) — penarikan di semua satker dihentikan. Login ulang ke Fasih SM di browser, salin XSRF token &amp; cookie yang baru ke kolom di bawah, lalu Simpan.<div className="text-xs opacity-80">{s.sesi.pesan}</div></div>
+          </div>
+        )}
+        {s.sesi?.status === 'ok' && <p className="mt-3 text-xs text-daun">Sesi Fasih SM aktif · {s.sesi.pesan} ({tanggal(s.sesi.waktu, true)})</p>}
+        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_200px]">
+          <Isian label="Alamat data Fasih SM (hasil crawl)" value={f!.url} onChange={(e) => setF({ ...f!, url: e.target.value })} maxLength={500}
+            bantuan={<>Alamat permintaan data yang dipakai halaman Fasih SM (lihat tab Network di browser). Boleh memakai penanda <code>{'{survei}'}</code> <code>{'{periode}'}</code> <code>{'{wilayah}'}</code> <code>{'{prov}'}</code> <code>{'{kab}'}</code>; tanpa penanda, ditambahkan <code>?survei=&periode=&wilayah=</code>.</>} />
           <Pilih label="Tarik setiap" nilai={f!.selangMenit} ubah={(v) => setF({ ...f!, selangMenit: v })} opsi={SELANG} />
+          <Isian label="XSRF token" sandi value={f!.token} onChange={(e) => setF({ ...f!, token: e.target.value })} maxLength={4000}
+            bantuan={s.adaToken ? 'Tersimpan (terenkripsi) dan diperbarui otomatis tiap penarikan. Kosongkan untuk memakai yang sekarang.' : 'Dari cookie XSRF-TOKEN setelah login ke Fasih SM (boleh dalam bentuk ter-encode).'} />
+          <Isian label="Cookie sesi (disarankan)" sandi value={f!.cookie} onChange={(e) => setF({ ...f!, cookie: e.target.value })} maxLength={8000}
+            bantuan={s.adaCookie ? 'Tersimpan (terenkripsi). Kosongkan untuk memakai yang sekarang.' : 'Isi header Cookie dari browser yang sudah login (memuat cookie sesi). XSRF token saja biasanya tidak cukup.'} />
         </div>
+        <p className="mt-3 text-xs text-tinta-2">Tidak ada API resmi: data diambil memakai sesi login Fasih SM seperti browser. Cookie baru dari Fasih SM disimpan otomatis agar sesi tetap hidup selama penarikan rutin berjalan; bila sesi habis, penarikan berhenti dan muncul peringatan di sini. Data yang bisa ditarik untuk setiap wilayah mengikuti hak akses akun yang login.</p>
       </Kartu>
 
       <Kartu className="p-5 sm:p-6">

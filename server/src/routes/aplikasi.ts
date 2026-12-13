@@ -438,12 +438,12 @@ r.get('/:id/integrasi-fasih', h(async (req, res) => {
 r.post('/:id/integrasi-fasih', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
   const p = z.object({
-    aktif: z.boolean(), url: z.string().trim().max(500).default(''), token: z.string().trim().max(4000).default(''),
+    aktif: z.boolean(), url: z.string().trim().max(500).default(''), token: z.string().trim().max(4000).default(''), cookie: z.string().trim().max(8000).default(''),
     selangMenit: z.number().int().min(30).max(1440).default(60), katalog: z.array(EntriFasih).max(300).default([]),
   }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid: ' + p.error.issues[0]?.message });
   await ke(a, 'POST', '/api/master/integrasi-fasih', p.data);
-  await catat(req, 'atur_fasih', a.nama, { aktif: p.data.aktif, url: p.data.url, katalog: p.data.katalog.length, tokenDiganti: Boolean(p.data.token) });
+  await catat(req, 'atur_fasih', a.nama, { aktif: p.data.aktif, url: p.data.url, katalog: p.data.katalog.length, tokenDiganti: Boolean(p.data.token), cookieDiganti: Boolean(p.data.cookie) });
   res.json({ ok: true });
 }));
 r.post('/:id/integrasi-fasih/tarik', h(async (req, res) => {
