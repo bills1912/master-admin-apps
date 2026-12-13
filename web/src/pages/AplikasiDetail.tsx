@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
+  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
@@ -21,8 +21,9 @@ import { Pilih, Sakelar } from '../components/Masukan';
 import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
+import { TabIntegrasiFasih } from './IntegrasiFasih';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
@@ -34,6 +35,7 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   fitur: { label: 'Kendali fitur', ikon: <ToggleRight className="size-4" /> },
   pengaturan: { label: 'Pengaturan', ikon: <Settings2 className="size-4" /> },
   integrasi: { label: 'Integrasi Auto POK', ikon: <Plug className="size-4" /> },
+  fasih: { label: 'Fasih SM', ikon: <CloudDownload className="size-4" /> },
   kunci: { label: 'Kunci integrasi', ikon: <KeyRound className="size-4" /> },
   sambungan: { label: 'Sambungan', ikon: <Link2 className="size-4" /> },
 };
@@ -70,6 +72,7 @@ export function DetailAplikasi() {
     if (punya(a, 'kendali-fitur')) t.push('fitur');
     if (punya(a, 'pengaturan')) t.push('pengaturan');
     if (punya(a, 'integrasi-pok')) t.push('integrasi');
+    if (punya(a, 'integrasi-fasih')) t.push('fasih');
     if (punya(a, 'kunci-integrasi')) t.push('kunci');
     t.push('sambungan');
     return t;
@@ -116,6 +119,7 @@ export function DetailAplikasi() {
             {tab === 'fitur' && <TabFitur a={a} />}
             {tab === 'pengaturan' && <TabPengaturan a={a} />}
             {tab === 'integrasi' && <TabIntegrasiPok a={a} />}
+            {tab === 'fasih' && <TabIntegrasiFasih a={a} />}
             {tab === 'kunci' && <TabKunci a={a} />}
           </>}
           {tab === 'sambungan' && <TabSambungan a={a} />}

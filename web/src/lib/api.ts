@@ -57,7 +57,7 @@ export interface InfoApp {
   kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan' | 'tidak';
   /** false = aplikasi tanpa satker (mis. Tempa) */
   multiSatker?: boolean;
-  /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, kunci-integrasi, sso-pengguna, batal-undangan, progres */
+  /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, integrasi-fasih, kunci-integrasi, sso-pengguna, batal-undangan, progres */
   fitur?: string[];
   /** 'seluler' = backend aplikasi seluler */
   jenis?: 'web' | 'seluler' | 'desktop';

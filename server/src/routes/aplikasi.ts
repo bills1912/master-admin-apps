@@ -425,6 +425,40 @@ r.post('/:id/integrasi-pok/putus', h(async (req, res) => {
   await catat(req, 'putuskan_auto_pok', a.nama);
   res.json({ ok: true });
 }));
+/* ---------- Integrasi Fasih SM (di Seemitra Lite): satu alamat API + katalog survei per Kedeputian untuk semua satker ---------- */
+const EntriFasih = z.object({
+  id: z.string().trim().max(40).optional(), nama: z.string().trim().max(160).default(''), survei: z.string().trim().min(1).max(200),
+  periode: z.string().trim().max(60).default(''), kedeputian: z.string().trim().max(40).default(''), ro: z.string().trim().max(20).default(''),
+  kataKunci: z.union([z.string().max(1000), z.array(z.string().max(80)).max(20)]).default(''), aktif: z.boolean().default(true),
+}).strict();
+r.get('/:id/integrasi-fasih', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
+  res.json(await ke(a, 'GET', '/api/master/integrasi-fasih'));
+}));
+r.post('/:id/integrasi-fasih', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
+  const p = z.object({
+    aktif: z.boolean(), url: z.string().trim().max(500).default(''), token: z.string().trim().max(4000).default(''),
+    selangMenit: z.number().int().min(30).max(1440).default(60), katalog: z.array(EntriFasih).max(300).default([]),
+  }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid: ' + p.error.issues[0]?.message });
+  await ke(a, 'POST', '/api/master/integrasi-fasih', p.data);
+  await catat(req, 'atur_fasih', a.nama, { aktif: p.data.aktif, url: p.data.url, katalog: p.data.katalog.length, tokenDiganti: Boolean(p.data.token) });
+  res.json({ ok: true });
+}));
+r.post('/:id/integrasi-fasih/tarik', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
+  const hasil = await ke(a, 'POST', '/api/master/integrasi-fasih/tarik');
+  await catat(req, 'tarik_fasih', a.nama);
+  res.json(hasil);
+}));
+r.post('/:id/integrasi-fasih/putus', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
+  await ke(a, 'POST', '/api/master/integrasi-fasih/putus');
+  await catat(req, 'hapus_fasih', a.nama);
+  res.json({ ok: true });
+}));
+
 /** Sambungkan otomatis: buat kunci di aplikasi Auto POK yang terdaftar di sini, lalu pasang di Seemitra. Kunci tidak pernah melewati browser. */
 r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-pok');

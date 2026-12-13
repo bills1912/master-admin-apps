@@ -19,6 +19,7 @@ const NAMA_AKSI: Record<string, string> = {
   akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi', ubah_kendali_fitur: 'Ubah kendali fitur aplikasi', hapus_undangan: 'Hapus undangan', tautan_undangan_baru: 'Buat ulang tautan undangan',
   buat_kunci_integrasi: 'Buat kunci integrasi', ubah_kunci_integrasi: 'Ubah izin kunci integrasi', cabut_kunci_integrasi: 'Cabut kunci integrasi',
   hubungkan_auto_pok: 'Hubungkan Auto POK', putuskan_auto_pok: 'Putuskan Auto POK',
+  atur_fasih: 'Atur integrasi Fasih SM', tarik_fasih: 'Tarik Fasih SM sekarang', hapus_fasih: 'Hapus integrasi Fasih SM',
 };
 
 /* ================= Ganti password ================= */
