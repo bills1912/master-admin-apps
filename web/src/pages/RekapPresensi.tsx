@@ -19,6 +19,8 @@ interface Presensi {
   menitTerlambat: number; jarakDatang: number | null; jarakPulang: number | null; fotoDatang: boolean; fotoPulang: boolean; fotoSusulan: boolean;
   laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; susulan: boolean; susulanPada: string | null;
 }
+/** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
+const durasi = (m: number) => (m < 60 ? `${m} menit` : m % 60 === 0 ? `${Math.floor(m / 60)} jam` : `${Math.floor(m / 60)} jam ${m % 60} menit`);
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
 const tglPanjang = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
 const kodeBulan = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -44,7 +46,7 @@ function unduhCsv(nama: string, baris: (string | number)[][]) {
 
 function LencanaPresensi({ p }: { p: Presensi }) {
   return <span className="flex flex-wrap gap-1">
-    {p.statusDatang === 'terlambat' && <Lencana warna="merah">Terlambat {p.menitTerlambat} mnt</Lencana>}
+    {p.statusDatang === 'terlambat' && <Lencana warna="merah">Terlambat {durasi(p.menitTerlambat)}</Lencana>}
     {p.statusPulang === 'cepat' && <Lencana warna="emas">Pulang cepat</Lencana>}
     {!p.jamPulang && <Lencana>Belum pulang</Lencana>}
     {p.susulan && <Lencana warna="ungu">Susulan</Lencana>}
@@ -144,7 +146,7 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
                     <td className="px-4 py-2.5 angka">{p.kemalangan ?? 0}</td>
                     <td className="px-4 py-2.5 angka">{p.cuti ?? 0}</td>
                     <td className={cx('px-4 py-2.5 angka', (p.tanpaKeterangan ?? p.tidakHadir) > 0 && 'text-bata')}>{p.tanpaKeterangan ?? p.tidakHadir}</td>
-                    <td className="px-4 py-2.5 angka">{p.terlambat}× <span className="text-tinta-2">({p.menitTerlambat} mnt)</span></td>
+                    <td className="px-4 py-2.5 angka">{p.terlambat}× <span className="text-tinta-2">({durasi(p.menitTerlambat)})</span></td>
                     <td className="px-4 py-2.5 angka">{p.tanpaPulang}</td>
                     <td className="px-4 py-2.5 angka">{p.susulan}</td>
                   </tr>
