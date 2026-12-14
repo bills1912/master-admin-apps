@@ -156,8 +156,12 @@ export default function Tata() {
   const alihCiut = () => setCiut((c) => { try { localStorage.setItem(KUNCI_CIUT, c ? '0' : '1'); } catch { /* abaikan */ } return !c; });
   return (
     <div className="min-h-svh lg:flex">
+      {/* Menu samping desktop dibuat `fixed` (bukan sticky) dengan pengganjal selebar menu: saat jendela terbuka,
+          body dikunci `position: fixed; top: -gulir` sehingga elemen sticky ikut terangkat dan terpotong di bawah. */}
+      <motion.div aria-hidden initial={false} animate={{ width: ciut ? 76 : 264 }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}
+        className="hidden shrink-0 lg:block" />
       <motion.aside initial={false} animate={{ width: ciut ? 76 : 264 }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-        className="sticky top-0 z-20 hidden h-svh shrink-0 bg-hutan lg:block">
+        className="fixed inset-y-0 left-0 z-20 hidden h-svh bg-hutan lg:block">
         <Navigasi ciut={ciut} alihCiut={alihCiut} />
       </motion.aside>
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-garis bg-kertas/90 px-4 py-3 backdrop-blur lg:hidden no-print">
