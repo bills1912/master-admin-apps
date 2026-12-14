@@ -19,7 +19,7 @@ type StatusFasih = {
   sesi: { status: 'ok' | 'kedaluwarsa' | 'galat'; waktu: string; pesan: string } | null; disimpan: string | null; oleh: string | null;
   katalog: (Omit<Entri, 'kataKunci'> & { id: string; kataKunci: string[] })[];
   kedeputian: { kode: string; nama: string }[]; daftarRo: { kode: string; uraian: string }[];
-  satker: { id: number; kode: string; nama: string; aktif: boolean; status: StatusSatker;
+  satker: { id: number; kode: string; nama: string; aktif: boolean; fitur?: boolean; status: StatusSatker;
     kegiatan: { id: number; nama: string; ro: string | null; entri: string; alasan: string; terakhir?: string; pesan?: string; berhasil?: number }[] }[];
 };
 const SELANG = [30, 60, 120, 180, 360, 720, 1440].map((m) => ({ nilai: m, label: m < 60 ? `${m} menit` : m === 1440 ? 'Sehari sekali' : `${m / 60} jam` }));
@@ -143,6 +143,7 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{st.nama}</span><span className="text-sm text-tinta-2">· wilayah {st.kode}</span>
                   {!st.aktif && <Lencana>Nonaktif</Lencana>}
+                  {st.fitur === false ? <Lencana>Layanan Fasih SM nonaktif</Lencana> : <Lencana warna="biru"><CloudDownload className="size-3" />Fasih SM</Lencana>}
                   <span className="ml-auto text-xs text-tinta-2">
                     {st.status ? <>Terakhir {tanggal(st.status.waktu, true)}: {st.status.baru} diperbarui, {st.status.sama} sama{st.status.kosong ? `, ${st.status.kosong} kosong` : ''}{st.status.gagal ? <b className="text-bata">, {st.status.gagal} gagal</b> : ''}</> : 'Belum pernah ditarik'}
                   </span>
@@ -157,7 +158,7 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
                       </li>
                     ))}
                   </ul>
-                ) : <p className="mt-1 text-xs text-tinta-2">Tidak ada kegiatan berjalan yang cocok dengan katalog.</p>}
+                ) : <p className="mt-1 text-xs text-tinta-2">{st.fitur === false ? 'Tidak ditarik: layanan "Penarikan otomatis Fasih SM" dimatikan untuk satker ini di tab Kendali fitur.' : 'Tidak ada kegiatan berjalan yang cocok dengan katalog.'}</p>}
               </Kartu>
             ))}
           </div>
