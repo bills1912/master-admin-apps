@@ -348,8 +348,15 @@ r.get('/:id/rekap/pengguna/:uid', h(async (req, res) => {
 }));
 r.get('/:id/rekap/foto/:pid/:jenis', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
-  const pid = idP.parse(req.params.pid); const jenis = z.enum(['datang', 'pulang', 'susulan']).parse(req.params.jenis);
+  const pid = idP.parse(req.params.pid); const jenis = z.string().regex(/^(datang|pulang|susulan|pulang-\d+)$/).parse(req.params.jenis);
   const f = await panggilBerkas(a.url, dekripsi(a.rahasia), `/api/master/foto/${pid}/${jenis}`);
+  res.set({ 'Content-Type': f.tipe, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  res.send(f.isi);
+}));
+r.get('/:id/rekap/foto-bukti/:kid', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const kid = idP.parse(req.params.kid);
+  const f = await panggilBerkas(a.url, dekripsi(a.rahasia), `/api/master/foto-bukti/${kid}`);
   res.set({ 'Content-Type': f.tipe, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" });
   res.send(f.isi);
 }));
