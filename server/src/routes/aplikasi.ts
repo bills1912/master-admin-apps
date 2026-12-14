@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { one, q } from '../db.js';
 import { catat } from '../lib/auth.js';
 import { dekripsi, enkripsi, sidik } from '../lib/enkripsi.js';
-import { GalatAplikasi, panggil, periksaUrl } from '../lib/klien.js';
+import { GalatAplikasi, panggil, panggilBerkas, periksaUrl } from '../lib/klien.js';
 
 export const r = Router();
 const idP = z.coerce.number().int().positive();
@@ -326,6 +326,32 @@ r.get('/:id/pantauan', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'pantauan');
   const jam = Math.min(720, Math.max(1, Number(req.query.jam) || 24));
   res.json(await ke(a, 'GET', `/api/master/pantauan?jam=${jam}`));
+}));
+
+/* ---------- Rekap presensi (aplikasi Presensi Outsourcing) ---------- */
+const reBulan = /^\d{4}-(0[1-9]|1[0-2])$/;
+const reTanggal = /^\d{4}-\d{2}-\d{2}$/;
+r.get('/:id/rekap', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const bulan = String(req.query.bulan ?? '');
+  res.json(await ke(a, 'GET', `/api/master/rekap${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
+}));
+r.get('/:id/rekap/harian', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const t = String(req.query.tanggal ?? '');
+  res.json(await ke(a, 'GET', `/api/master/rekap/harian${reTanggal.test(t) ? `?tanggal=${t}` : ''}`));
+}));
+r.get('/:id/rekap/pengguna/:uid', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const uid = idP.parse(req.params.uid); const bulan = String(req.query.bulan ?? '');
+  res.json(await ke(a, 'GET', `/api/master/rekap/pengguna/${uid}${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
+}));
+r.get('/:id/rekap/foto/:pid/:jenis', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const pid = idP.parse(req.params.pid); const jenis = z.enum(['datang', 'pulang', 'susulan']).parse(req.params.jenis);
+  const f = await panggilBerkas(a.url, dekripsi(a.rahasia), `/api/master/foto/${pid}/${jenis}`);
+  res.set({ 'Content-Type': f.tipe, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  res.send(f.isi);
 }));
 
 /* ---------- Riwayat, catatan masuk, sesi aktif ---------- */

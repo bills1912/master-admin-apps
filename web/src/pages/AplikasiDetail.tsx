@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Activity, AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
+  Activity, AlertTriangle, CalendarCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
@@ -22,13 +22,15 @@ import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
+import { TabRekapPresensi } from './RekapPresensi';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
   satker: { label: 'Satker & pengguna', ikon: <Building2 className="size-4" /> },
   pengguna: { label: 'Pengguna', ikon: <Users className="size-4" /> },
+  rekap: { label: 'Rekap presensi', ikon: <CalendarCheck className="size-4" /> },
   sesi: { label: 'Sesi aktif', ikon: <MonitorSmartphone className="size-4" /> },
   masuk: { label: 'Catatan masuk', ikon: <LogIn className="size-4" /> },
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
@@ -66,6 +68,7 @@ export function DetailAplikasi() {
   const tabs = useMemo<Tab[]>(() => {
     if (!a) return [];
     const t: Tab[] = ['ringkasan', ...(punya(a, 'pantauan') ? ['pantauan' as Tab] : []), pakaiSatker(a) ? 'satker' : 'pengguna'];
+    if (punya(a, 'rekap-presensi')) t.push('rekap');
     if (punya(a, 'sesi')) t.push('sesi');
     if (punya(a, 'log-masuk')) t.push('masuk');
     if (punya(a, 'riwayat')) t.push('riwayat');
@@ -113,6 +116,7 @@ export function DetailAplikasi() {
             {tab === 'pantauan' && <TabPantauan a={a} />}
             {tab === 'satker' && <TabSatker a={a} />}
             {tab === 'pengguna' && <Kartu className="p-4 sm:p-6"><IsiPengguna a={a} satker={null} /></Kartu>}
+            {tab === 'rekap' && <TabRekapPresensi a={a} />}
             {tab === 'sesi' && <TabSesi a={a} />}
             {tab === 'masuk' && <TabLogMasuk a={a} />}
             {tab === 'riwayat' && <TabRiwayat a={a} />}
@@ -670,7 +674,7 @@ function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; s
           <div className="flex items-start gap-3 rounded-2xl bg-bata-muda p-3 text-bata">
             <AlertTriangle className="mt-0.5 size-5 shrink-0" />
             <p>{a.info?.jenis === 'desktop' ? 'Data instalasi' : 'Akun'} <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
-              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'desktop' ? ' Riwayat lapornya ikut terhapus. Aplikasi di laptop tetap terpasang dan akan muncul lagi saat melapor berikutnya; pakai Jeda pengiriman untuk menghentikannya.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
+              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'desktop' ? ' Riwayat lapornya ikut terhapus. Aplikasi di laptop tetap terpasang dan akan muncul lagi saat melapor berikutnya; pakai Jeda pengiriman untuk menghentikannya.' : a.info?.aplikasi === 'presensi-outsourcing' ? ' Seluruh riwayat presensi, laporan, dan fotonya ikut terhapus.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
           </div>
           <p className="text-tinta-2">Jika hanya ingin menghentikan akses sementara, pakai <b>Nonaktifkan</b>.</p>
           <Isian label={`Ketik ${label} "${u.username}" untuk konfirmasi`} value={ketik} onChange={(e) => setKetik(e.target.value)}

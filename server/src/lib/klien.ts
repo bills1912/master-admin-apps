@@ -52,3 +52,26 @@ export async function panggil<T = any>(alamat: string, rahasia: string, method: 
   }
   return data as T;
 }
+
+/** GET bertanda yang mengembalikan berkas (mis. foto presensi), bukan JSON. Hanya gambar yang diterima. */
+export async function panggilBerkas(alamat: string, rahasia: string, jalur: string): Promise<{ tipe: string; isi: Buffer }> {
+  const waktu = Date.now();
+  const nonce = crypto.randomBytes(18).toString('base64url');
+  const hash = crypto.createHash('sha256').update('').digest('hex');
+  const tanda = crypto.createHmac('sha256', rahasia).update(`GET\n${jalur}\n${waktu}\n${nonce}\n${hash}`).digest('hex');
+  let res: Response;
+  try {
+    res = await fetch(alamat + jalur, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(20_000),
+      headers: { 'User-Agent': 'MasterAdmin-Connector/1.0 (server-to-server)', Accept: 'image/*', 'X-Master-Waktu': String(waktu), 'X-Master-Nonce': nonce, 'X-Master-Tanda': tanda },
+    });
+  } catch {
+    throw new GalatAplikasi('Aplikasi tidak dapat dihubungi.');
+  }
+  const tipe = (res.headers.get('content-type') ?? '').split(';')[0].toLowerCase();
+  if (!res.ok) throw new GalatAplikasi(res.status === 404 ? 'Berkas tidak ditemukan.' : `Aplikasi menjawab galat ${res.status}.`, res.status === 404 ? 404 : 502);
+  if (!/^image\/(jpeg|png|webp)$/.test(tipe)) throw new GalatAplikasi('Berkas dari aplikasi bukan gambar.', 502);
+  const isi = Buffer.from(await res.arrayBuffer());
+  if (isi.length > 10_000_000) throw new GalatAplikasi('Berkas terlalu besar.', 502);
+  return { tipe, isi };
+}

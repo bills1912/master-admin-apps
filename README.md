@@ -14,8 +14,14 @@ Satu pusat kendali untuk seluruh aplikasi web saya — **satu-satunya akun Maste
   ditandai "via Master Admin" di riwayat aplikasi, tanpa mengganggu sesi pemilik akun.
 
 Tab di halaman aplikasi mengikuti `fitur` yang diumumkan aplikasi di `/api/master/info`
-(`statistik`, `riwayat`, `log-masuk`, `sesi`, `pengaturan`, `kendali-fitur`, `pantauan`, `hapus-pengguna`, `integrasi-pok`, `kunci-integrasi`, `sso-pengguna`, `batal-undangan`, `progres`)
+(`statistik`, `riwayat`, `log-masuk`, `sesi`, `pengaturan`, `kendali-fitur`, `pantauan`, `hapus-pengguna`, `integrasi-pok`, `kunci-integrasi`, `sso-pengguna`, `batal-undangan`, `progres`, `rekap-presensi`)
 dan `multiSatker` (false = tanpa satker, mis. Tempa). Aplikasi baru cukup mengumumkan fiturnya.
+
+### Rekap presensi (`rekap-presensi`) — Presensi Outsourcing
+Tab rekap bulanan per petugas (unduh CSV), harian semua petugas, dan detail per petugas (laporan + foto seluruh badan).
+Aplikasi menyediakan `GET /api/master/rekap?bulan=`, `/rekap/harian?tanggal=`, `/rekap/pengguna/:id?bulan=`, dan `/foto/:presensiId/:jenis`
+(berkas gambar, bertanda HMAC). Foto diteruskan lewat server Master Admin (`panggilBerkas`), tidak pernah langsung dari aplikasi ke browser.
+Saklar **Rekam susulan 2026** ada di tab Kendali fitur aplikasi ini.
 
 ### Kendali fitur (`kendali-fitur`)
 - `GET /api/master/kendali-fitur` → `{ cakupan: ['satker'|'peran'|'pengguna'], peran: [{kode,nama}], fitur: [{ kode, nama, keterangan, grup, aktif, pengecualian: [{ satkerId?, peran?, penggunaId?, aktif, label? }] }] }`
