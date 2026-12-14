@@ -15,7 +15,7 @@ interface Pegawai { id: number; username: string; nama: string; jabatan: string;
 interface Presensi {
   id: number; tanggal: string; hari: string; jamDatang: string | null; jamPulang: string | null; statusDatang: string | null; statusPulang: string | null;
   menitTerlambat: number; jarakDatang: number | null; jarakPulang: number | null; fotoDatang: boolean; fotoPulang: boolean; fotoSusulan: boolean;
-  laporan: string | null; susulan: boolean; susulanPada: string | null;
+  laporan: string | null; kegiatan?: string[]; susulan: boolean; susulanPada: string | null;
 }
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
 const tglPanjang = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
@@ -73,7 +73,11 @@ function KartuPresensi({ a, p, judul }: { a: Aplikasi; p: Presensi; judul?: stri
         <div className="font-display text-lg font-semibold angka">{jam(p.jamDatang)} – {jam(p.jamPulang)}</div>
       </div>
       <div className="mt-1.5"><LencanaPresensi p={p} /></div>
-      {p.laporan && <p className="mt-3 whitespace-pre-line rounded-xl bg-kertas-2/60 p-3 text-[13px]">{p.laporan}</p>}
+      {p.kegiatan && p.kegiatan.length > 0 ? (
+        <ol className="mt-3 list-decimal space-y-0.5 rounded-xl bg-kertas-2/60 py-3 pr-3 pl-8 text-[13px]">
+          {p.kegiatan.map((k, i) => <li key={i}>{k}</li>)}
+        </ol>
+      ) : p.laporan && <p className="mt-3 whitespace-pre-line rounded-xl bg-kertas-2/60 p-3 text-[13px]">{p.laporan}</p>}
       <div className="mt-3 flex flex-wrap gap-3">
         {p.fotoDatang && <Foto a={a} p={p} jenis="datang" />}
         {p.fotoPulang && <Foto a={a} p={p} jenis="pulang" />}
