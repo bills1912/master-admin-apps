@@ -456,6 +456,7 @@ const EntriFasih = z.object({
   id: z.string().trim().max(40).optional(), nama: z.string().trim().max(160).default(''), survei: z.string().trim().min(1).max(200),
   periode: z.string().trim().max(60).default(''), kedeputian: z.string().trim().max(40).default(''), ro: z.string().trim().max(20).default(''),
   kataKunci: z.union([z.string().max(1000), z.array(z.string().max(80)).max(20)]).default(''), aktif: z.boolean().default(true),
+  satker: z.union([z.string().max(4000), z.array(z.string().max(10)).max(600)]).default(''),
 }).strict();
 r.get('/:id/integrasi-fasih', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
@@ -477,6 +478,14 @@ r.post('/:id/integrasi-fasih/tarik', h(async (req, res) => {
   const hasil = await ke(a, 'POST', '/api/master/integrasi-fasih/tarik');
   await catat(req, 'tarik_fasih', a.nama);
   res.json(hasil);
+}));
+r.post('/:id/integrasi-fasih/satker', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');
+  const p = z.object({ satkerId: z.number().int().positive(), aktif: z.boolean() }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', '/api/master/integrasi-fasih/satker', p.data);
+  await catat(req, 'atur_fasih_satker', a.nama, p.data);
+  res.json({ ok: true });
 }));
 r.post('/:id/integrasi-fasih/putus', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-fasih');

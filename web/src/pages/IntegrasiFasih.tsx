@@ -4,26 +4,27 @@
  * dikenali otomatis dari kode satkernya. Katalog survei per Kedeputian menentukan kegiatan mana yang ditarik
  * (dicocokkan lewat RO dan/atau kata kunci nama kegiatan). Admin satker di Seemitra hanya melihat pemberitahuan.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CloudDownload, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, CloudDownload, Plus, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { api, type Aplikasi } from '../lib/api';
 import { tanggal } from '../lib/format';
 import { Isian, Kartu, Lencana, Memuat, Tombol, cx, useNotif } from '../components/ui';
 import { Pilih, Sakelar } from '../components/Masukan';
 
-type Entri = { id?: string; nama: string; survei: string; periode: string; kedeputian: string; ro: string; kataKunci: string; aktif: boolean };
+type Entri = { id?: string; nama: string; survei: string; periode: string; kedeputian: string; ro: string; kataKunci: string; aktif: boolean; satker: string };
+type Kandidat = { id: number; nama: string; ro: string | null; kedeputian: string; bulan: string | null; mulai: string; selesai: string; entri: string | null; alasan: string | null };
 type StatusSatker = { waktu: string; kegiatan: number; baru: number; sama: number; kosong: number; gagal: number; galat: string[] } | null;
 type StatusFasih = {
   terhubung: boolean; aktif: boolean; url: string; adaToken: boolean; adaCookie: boolean; selangMenit: number;
   sesi: { status: 'ok' | 'kedaluwarsa' | 'galat'; waktu: string; pesan: string } | null; disimpan: string | null; oleh: string | null;
-  katalog: (Omit<Entri, 'kataKunci'> & { id: string; kataKunci: string[] })[];
+  katalog: (Omit<Entri, 'kataKunci' | 'satker'> & { id: string; kataKunci: string[]; satker?: string[] })[];
   kedeputian: { kode: string; nama: string }[]; daftarRo: { kode: string; uraian: string }[];
-  satker: { id: number; kode: string; nama: string; aktif: boolean; fitur?: boolean; status: StatusSatker;
+  satker: { id: number; kode: string; nama: string; aktif: boolean; fitur?: boolean; kandidat?: Kandidat[]; status: StatusSatker;
     kegiatan: { id: number; nama: string; ro: string | null; entri: string; alasan: string; terakhir?: string; pesan?: string; berhasil?: number }[] }[];
 };
 const SELANG = [30, 60, 120, 180, 360, 720, 1440].map((m) => ({ nilai: m, label: m < 60 ? `${m} menit` : m === 1440 ? 'Sehari sekali' : `${m / 60} jam` }));
-const entriKosong = (): Entri => ({ nama: '', survei: '', periode: '', kedeputian: '', ro: '', kataKunci: '', aktif: true });
+const entriKosong = (): Entri => ({ nama: '', survei: '', periode: '', kedeputian: '', ro: '', kataKunci: '', aktif: true, satker: '' });
 
 export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri, tanya } = useNotif();
@@ -31,7 +32,7 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
   const [f, setF] = useState<{ aktif: boolean; url: string; token: string; cookie: string; selangMenit: number; katalog: Entri[] } | null>(null);
   useEffect(() => {
     if (q.data && !f) setF({ aktif: q.data.aktif, url: q.data.url || 'https://', token: '', cookie: '', selangMenit: q.data.selangMenit,
-      katalog: q.data.katalog.map((e) => ({ ...e, kataKunci: e.kataKunci.join(', ') })) });
+      katalog: q.data.katalog.map((e) => ({ ...e, kataKunci: e.kataKunci.join(', '), satker: (e.satker ?? []).join(', ') })) });
   }, [q.data, f]);
   const segar = () => qc.invalidateQueries({ queryKey: ['integrasi-fasih', a.id] });
   // ambil data terbaru DULU, baru isi ulang formulir (agar formulir tidak terisi data lama)
@@ -44,6 +45,19 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
     mutationFn: () => api(`/aplikasi/${a.id}/integrasi-fasih/tarik`, { method: 'POST' }),
     onSuccess: () => { beri('Penarikan dimulai untuk semua satker. Muat ulang sebentar lagi untuk melihat hasilnya.'); setTimeout(segar, 8000); }, onError: (e: Error) => beri(e.message, 'galat'),
   });
+  const aturSatker = useMutation({
+    mutationFn: (b: { satkerId: number; aktif: boolean }) => api(`/aplikasi/${a.id}/integrasi-fasih/satker`, { body: b }),
+    onSuccess: (_d, b) => { beri(b.aktif ? 'Layanan Fasih SM dinyalakan untuk satker ini.' : 'Layanan Fasih SM dimatikan untuk satker ini.'); segar(); },
+    onError: (e: Error) => beri(e.message, 'galat'),
+  });
+  const refKatalog = useRef<HTMLDivElement>(null);
+  /** Kegiatan yang terdeteksi di Seemitra Lite → baris katalog baru khusus satker itu (tinggal isi ID survei Fasih SM) */
+  const aturDariKegiatan = (kode: string, k: Kandidat) => {
+    const kata = k.nama.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+    setF({ ...f!, katalog: [...f!.katalog, { nama: k.nama, survei: '', periode: k.bulan ?? '', kedeputian: k.kedeputian, ro: '', kataKunci: kata, aktif: true, satker: kode }] });
+    beri('Baris katalog ditambahkan. Isi ID survei Fasih SM, lalu Simpan pengaturan.');
+    setTimeout(() => refKatalog.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 50);
+  };
   const hapus = async () => {
     if (!(await tanya({ judul: 'Hapus integrasi Fasih SM?', bahaya: true, ya: 'Hapus', teks: 'Alamat, token, dan katalog survei dihapus. Penarikan otomatis berhenti di semua satker; data progres yang sudah ditarik tetap ada.' }))) return;
     try { await api(`/aplikasi/${a.id}/integrasi-fasih/putus`, { method: 'POST' }); beri('Integrasi Fasih SM dihapus.'); await muatUlangForm(); } catch (e) { beri((e as Error).message, 'galat'); }
@@ -90,6 +104,7 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
       </Kartu>
 
       <Kartu className="p-5 sm:p-6">
+        <div ref={refKatalog} />
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1 basis-64">
             <h3 className="font-display text-lg font-semibold">Katalog survei per Kedeputian</h3>
@@ -110,7 +125,8 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
                     <Isian className="md:col-span-2" label="Periode" value={e.periode} onChange={(x) => ubahEntri(i, { periode: x.target.value })} maxLength={60} placeholder="mis. 2026-03" />
                     <div className="md:col-span-4"><Pilih label="Kedeputian" nilai={e.kedeputian} ubah={(v) => ubahEntri(i, { kedeputian: v })} opsi={opsiDep} /></div>
                     <div className="md:col-span-4"><Pilih label="RO" nilai={e.ro} ubah={(v) => ubahEntri(i, { ro: v })} opsi={opsiRo} lebarMenu={420} /></div>
-                    <Isian className="md:col-span-6" label="Kata kunci nama kegiatan" value={e.kataKunci} onChange={(x) => ubahEntri(i, { kataKunci: x.target.value })} maxLength={1000} placeholder="mis. susenas, seruti" />
+                    <Isian className="md:col-span-3" label="Kata kunci nama kegiatan" value={e.kataKunci} onChange={(x) => ubahEntri(i, { kataKunci: x.target.value })} maxLength={1000} placeholder="mis. susenas, seruti" />
+                    <Isian className="md:col-span-3" label="Khusus satker" value={e.satker} onChange={(x) => ubahEntri(i, { satker: x.target.value })} maxLength={4000} placeholder="kosong = semua satker" />
                     <div className="flex items-end justify-end gap-2 md:col-span-2">
                       <label className="flex items-center gap-2 pb-2 text-xs font-semibold text-tinta-2"><Sakelar nilai={e.aktif} ubah={(v) => ubahEntri(i, { aktif: v })} ariaLabel="Aktif" />Aktif</label>
                       <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="mb-1 text-bata hover:bg-bata-muda hover:text-bata" onClick={() => setF({ ...f!, katalog: f!.katalog.filter((_, j) => j !== i) })}>Hapus</Tombol>
@@ -128,42 +144,69 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
         </div>
       </Kartu>
 
-      {s.terhubung && (
-        <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <h3 className="font-display text-lg font-semibold">Satker & kegiatan yang ditarik</h3>
-              <p className="text-sm text-tinta-2">Kegiatan yang sedang berjalan (mulai ≤ 3 hari lagi s.d. 14 hari setelah selesai) dan cocok dengan katalog.</p>
-            </div>
-            <Tombol kecil varian="kedua" ikon={<RefreshCw className={cx('size-4', tarik.isPending && 'animate-spin')} />} disabled={!s.aktif} memuat={tarik.isPending} onClick={() => tarik.mutate()}>Tarik sekarang</Tombol>
+      <div>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 basis-64">
+            <h3 className="font-display text-lg font-semibold">Satker & kegiatan terdeteksi</h3>
+            <p className="text-sm text-tinta-2">Kegiatan yang sudah dibuat lewat <b>Tambah kegiatan</b> di Seemitra Lite setiap satker terdeteksi otomatis di sini. Layanan Fasih SM dinyalakan <b>per satker</b> — hanya satker yang memakai layanan ini yang ditarik. Tekan <b>Atur Fasih SM</b> pada kegiatan untuk menambahkannya ke katalog (khusus satker itu).</p>
           </div>
-          <div className="space-y-2">
-            {s.satker.map((st) => (
+          <Tombol kecil varian="kedua" ikon={<RefreshCw className={cx('size-4', tarik.isPending && 'animate-spin')} />} disabled={!s.aktif} memuat={tarik.isPending} onClick={() => tarik.mutate()}>Tarik sekarang</Tombol>
+        </div>
+        <div className="space-y-2">
+          {s.satker.map((st) => {
+            const nyala = st.fitur !== false;
+            const kandidat = st.kandidat ?? [];
+            return (
               <Kartu key={st.id} className="p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{st.nama}</span><span className="text-sm text-tinta-2">· wilayah {st.kode}</span>
-                  {!st.aktif && <Lencana>Nonaktif</Lencana>}
-                  {st.fitur === false ? <Lencana>Layanan Fasih SM nonaktif</Lencana> : <Lencana warna="biru"><CloudDownload className="size-3" />Fasih SM</Lencana>}
-                  <span className="ml-auto text-xs text-tinta-2">
-                    {st.status ? <>Terakhir {tanggal(st.status.waktu, true)}: {st.status.baru} diperbarui, {st.status.sama} sama{st.status.kosong ? `, ${st.status.kosong} kosong` : ''}{st.status.gagal ? <b className="text-bata">, {st.status.gagal} gagal</b> : ''}</> : 'Belum pernah ditarik'}
-                  </span>
+                  {!st.aktif && <Lencana>Satker nonaktif</Lencana>}
+                  {nyala ? <Lencana warna="biru"><CloudDownload className="size-3" />Fasih SM</Lencana> : <Lencana>Layanan Fasih SM nonaktif</Lencana>}
+                  <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-tinta-2">
+                    <Sakelar nilai={nyala} ubah={(v) => aturSatker.mutate({ satkerId: st.id, aktif: v })} ariaLabel={`Layanan Fasih SM ${st.nama}`} />Layanan Fasih SM
+                  </label>
                 </div>
-                {st.kegiatan.length ? (
-                  <ul className="mt-2 space-y-1 text-[13px]">
-                    {st.kegiatan.map((k) => (
-                      <li key={k.id} className="flex flex-wrap gap-x-2">
-                        <span className="font-medium">{k.nama}</span>
-                        <span className="text-tinta-2">← {s.katalog.find((e) => e.id === k.entri)?.nama ?? 'survei'} ({k.alasan})</span>
-                        <span className={cx('ml-auto text-xs', k.berhasil === 0 ? 'text-bata' : 'text-tinta-2')}>{k.berhasil === 0 && <AlertTriangle className="mr-1 inline size-3" />}{k.pesan ?? 'belum ditarik'}</span>
-                      </li>
-                    ))}
+                {nyala && (
+                  <p className="mt-1 text-xs text-tinta-2">
+                    {st.status ? <>Tarikan terakhir {tanggal(st.status.waktu, true)}: {st.status.baru} diperbarui, {st.status.sama} sama{st.status.kosong ? `, ${st.status.kosong} kosong` : ''}{st.status.gagal ? <b className="text-bata">, {st.status.gagal} gagal</b> : ''}</> : 'Belum pernah ditarik'}
+                  </p>
+                )}
+                {!nyala ? (
+                  <p className="mt-2 text-xs text-tinta-2">Kegiatan satker ini tidak ditarik dari Fasih SM. Nyalakan layanan bila satker ini memakainya{kandidat.length ? ` (${kandidat.length} kegiatan terdeteksi)` : ''}.</p>
+                ) : !kandidat.length ? (
+                  <p className="mt-2 text-xs text-tinta-2">Belum ada kegiatan di Seemitra Lite satker ini (120 hari terakhir).</p>
+                ) : (
+                  <ul className="mt-2 max-h-80 divide-y divide-garis overflow-auto rounded-xl border border-garis text-[13px]">
+                    {kandidat.map((k) => {
+                      const hasil = st.kegiatan.find((x) => x.id === k.id);
+                      const entri = k.entri ? s.katalog.find((e) => e.id === k.entri) : null;
+                      return (
+                        <li key={k.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+                          <div className="min-w-0 flex-1 basis-56">
+                            <div className="font-medium">{k.nama}</div>
+                            <div className="text-xs text-tinta-2">{tanggal(k.mulai)} – {tanggal(k.selesai)}{k.ro ? <> · <span className="font-mono">{k.ro}</span></> : ''}</div>
+                          </div>
+                          {entri ? (
+                            <div className="flex flex-col items-end gap-0.5">
+                              <Lencana warna="hijau">Tersambung: {entri.nama}</Lencana>
+                              <span className={cx('text-xs', hasil?.berhasil === 0 ? 'text-bata' : 'text-tinta-2')}>{hasil?.pesan ?? (k.alasan ? `dicocokkan lewat ${k.alasan}` : '')}</span>
+                            </div>
+                          ) : (
+                            <>
+                              <Lencana warna="emas">Belum diatur</Lencana>
+                              <Tombol kecil varian="kedua" ikon={<Settings2 className="size-3.5" />} onClick={() => aturDariKegiatan(st.kode, k)}>Atur Fasih SM</Tombol>
+                            </>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
-                ) : <p className="mt-1 text-xs text-tinta-2">{st.fitur === false ? 'Tidak ditarik: layanan "Penarikan otomatis Fasih SM" dimatikan untuk satker ini di tab Kendali fitur.' : 'Tidak ada kegiatan berjalan yang cocok dengan katalog.'}</p>}
+                )}
               </Kartu>
-            ))}
-          </div>
+            );
+          })}
         </div>
-      )}
+      </div>
     </div>
   );
 }
