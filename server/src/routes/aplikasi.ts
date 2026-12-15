@@ -368,6 +368,38 @@ r.get('/:id/rekap/foto-bukti/:kid', h(async (req, res) => {
   res.send(f.isi);
 }));
 
+/** Setel jam datang & pulang seorang petugas pada satu tanggal (membuat presensi bila belum ada). */
+const skemaAturJam = z.object({ penggunaId: z.number().int().positive(), tanggal: z.string().regex(reTanggal),
+  jamDatang: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), jamPulang: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]) });
+r.post('/:id/rekap/atur-jam', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  res.json(await ke(a, 'POST', '/api/master/presensi/atur', skemaAturJam.parse(req.body)));
+}));
+
+/* ---------- Absensi manual (aplikasi Presensi Outsourcing) ---------- */
+r.get('/:id/absensi-manual', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'absensi-manual');
+  const st = String(req.query.status ?? '');
+  res.json(await ke(a, 'GET', `/api/master/absensi-manual${/^(menunggu|disetujui|ditolak)$/.test(st) ? `?status=${st}` : ''}`));
+}));
+r.post('/:id/absensi-manual/:mid/putuskan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'absensi-manual');
+  const mid = idP.parse(req.params.mid);
+  const b = z.object({ setuju: z.boolean(), catatan: z.string().max(500).optional() }).parse(req.body);
+  res.json(await ke(a, 'POST', `/api/master/absensi-manual/${mid}/putuskan`, b));
+}));
+r.get('/:id/absensi-manual/:mid/bukti', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'absensi-manual');
+  const mid = idP.parse(req.params.mid);
+  const f = await panggilBerkas(a.url, dekripsi(a.rahasia), `/api/master/absensi-manual/${mid}/bukti`, true);
+  const pdf = f.tipe === 'application/pdf';
+  // PDF dibuka dengan penampil PDF bawaan browser (tidak bisa di bawah CSP sandbox); gambar tetap disandbox.
+  res.set({ 'Content-Type': f.tipe, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': `inline; filename="bukti-absensi-manual-${mid}.${pdf ? 'pdf' : 'jpg'}"`,
+    'Content-Security-Policy': pdf ? "default-src 'none'" : "default-src 'none'; sandbox" });
+  res.send(f.isi);
+}));
+
 /* ---------- Riwayat, catatan masuk, sesi aktif ---------- */
 r.get('/:id/riwayat', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'riwayat');

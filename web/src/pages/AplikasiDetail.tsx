@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Activity, AlertTriangle, CalendarCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
+  Activity, AlertTriangle, CalendarCheck, ClipboardCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
@@ -23,15 +23,17 @@ import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
 import { TabRekapPresensi } from './RekapPresensi';
+import { TabAbsensiManual } from './AbsensiManual';
 import { PetaTitik } from '../components/PetaTitik';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
   satker: { label: 'Satker & pengguna', ikon: <Building2 className="size-4" /> },
   pengguna: { label: 'Pengguna', ikon: <Users className="size-4" /> },
   rekap: { label: 'Rekap presensi', ikon: <CalendarCheck className="size-4" /> },
+  manual: { label: 'Absensi manual', ikon: <ClipboardCheck className="size-4" /> },
   sesi: { label: 'Sesi aktif', ikon: <MonitorSmartphone className="size-4" /> },
   masuk: { label: 'Catatan masuk', ikon: <LogIn className="size-4" /> },
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
@@ -70,6 +72,7 @@ export function DetailAplikasi() {
     if (!a) return [];
     const t: Tab[] = ['ringkasan', ...(punya(a, 'pantauan') ? ['pantauan' as Tab] : []), pakaiSatker(a) ? 'satker' : 'pengguna'];
     if (punya(a, 'rekap-presensi')) t.push('rekap');
+    if (punya(a, 'absensi-manual')) t.push('manual');
     if (punya(a, 'sesi')) t.push('sesi');
     if (punya(a, 'log-masuk')) t.push('masuk');
     if (punya(a, 'riwayat')) t.push('riwayat');
@@ -118,6 +121,7 @@ export function DetailAplikasi() {
             {tab === 'satker' && <TabSatker a={a} />}
             {tab === 'pengguna' && <Kartu className="p-4 sm:p-6"><IsiPengguna a={a} satker={null} /></Kartu>}
             {tab === 'rekap' && <TabRekapPresensi a={a} />}
+            {tab === 'manual' && <TabAbsensiManual a={a} />}
             {tab === 'sesi' && <TabSesi a={a} />}
             {tab === 'masuk' && <TabLogMasuk a={a} />}
             {tab === 'riwayat' && <TabRiwayat a={a} />}

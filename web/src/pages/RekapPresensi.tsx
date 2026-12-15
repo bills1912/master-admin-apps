@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Image as Gambar, RotateCcw, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Download, Image as Gambar, RotateCcw, Users } from 'lucide-react';
 import { api, type Aplikasi } from '../lib/api';
 import { Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 
@@ -18,6 +18,7 @@ interface Presensi {
   id: number; tanggal: string; hari: string; jamDatang: string | null; jamPulang: string | null; statusDatang: string | null; statusPulang: string | null;
   menitTerlambat: number; jarakDatang: number | null; jarakPulang: number | null; fotoDatang: boolean; fotoPulang: boolean; fotoSusulan: boolean;
   laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; fotoGaleri?: string[]; susulan: boolean; susulanPada: string | null;
+  manual?: { namaAlasan: string; disetujuiOleh: string | null } | null; diaturOleh?: string | null;
 }
 /** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
@@ -49,6 +50,8 @@ function LencanaPresensi({ p }: { p: Presensi }) {
     {p.susulan && <Lencana warna="ungu">Susulan</Lencana>}
     {(p.jumlahPulang ?? 0) > 1 && <Lencana warna="hijau">Pulang direkam {p.jumlahPulang}×</Lencana>}
     {!!p.fotoGaleri?.length && <Lencana warna="merah">Foto dari galeri ({p.fotoGaleri.join(', ')})</Lencana>}
+    {p.manual && <Lencana warna="biru">Absensi manual · {p.manual.namaAlasan}</Lencana>}
+    {p.diaturOleh && <Lencana>Jam diatur {p.diaturOleh}</Lencana>}
   </span>;
 }
 
@@ -63,6 +66,53 @@ function Foto({ a, p, jenis }: { a: Aplikasi; p: Presensi; jenis: 'datang' | 'pu
       </button>
       <Jendela buka={besar} tutup={() => setBesar(false)} judul={`Foto ${jenis} · ${tglPanjang(p.tanggal)}`} lebar="max-w-xl">
         <img src={src} alt={`Foto ${jenis}`} className="mx-auto max-h-[70vh] rounded-xl" />
+      </Jendela>
+    </>
+  );
+}
+
+/** Atur jam datang & pulang seorang petugas pada satu tanggal (membuat presensi bila belum ada). */
+function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTanggal = false, label = 'Atur jam' }:
+  { a: Aplikasi; penggunaId: number; nama: string; tanggal?: string; datang?: string | null; pulang?: string | null; pilihTanggal?: boolean; label?: string }) {
+  const [buka, setBuka] = useState(false);
+  const [tgl, setTgl] = useState(tanggal ?? hariIni());
+  const [jd, setJd] = useState('07:00');
+  const [jp, setJp] = useState('16:00');
+  const qc = useQueryClient(); const { beri } = useNotif();
+  const m = useMutation({
+    mutationFn: () => api(`/aplikasi/${a.id}/rekap/atur-jam`, { method: 'POST', body: { penggunaId, tanggal: tgl, jamDatang: jd, jamPulang: jp } }),
+    onSuccess: () => {
+      beri(`Jam presensi ${nama} ${tglPanjang(tgl)} disimpan.`);
+      setBuka(false);
+      for (const k of ['rekap', 'rekap-harian', 'rekap-pengguna']) qc.invalidateQueries({ queryKey: [k, a.id] });
+    },
+    onError: (e: Error) => beri(e.message, 'galat'),
+  });
+  const salah = !tgl || !jd || (jp !== '' && jp <= jd);
+  const kotak = 'h-11 w-full rounded-xl border border-garis bg-white px-3 text-[15px] outline-none focus:border-hutan focus:ring-4 focus:ring-hutan/10';
+  return (
+    <>
+      <Tombol kecil varian="kedua" ikon={<Clock className="size-4" />}
+        onClick={() => { setTgl(tanggal ?? hariIni()); setJd(datang ? jam(datang) : '07:00'); setJp(pulang ? jam(pulang) : datang ? '' : '16:00'); setBuka(true); }}>{label}</Tombol>
+      <Jendela buka={buka} tutup={() => setBuka(false)} judul="Atur jam presensi" lebar="max-w-md">
+        <p className="text-sm text-tinta-2">{nama}{!pilihTanggal && <> · {tglPanjang(tgl)}</>}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {pilihTanggal && (
+            <label className="block sm:col-span-2"><span className="mb-1.5 block text-[13px] font-semibold">Tanggal</span>
+              <input type="date" value={tgl} max={hariIni()} onChange={(e) => setTgl(e.target.value)} className={kotak} /></label>
+          )}
+          <label className="block"><span className="mb-1.5 block text-[13px] font-semibold">Jam datang</span>
+            <input type="time" value={jd} onChange={(e) => setJd(e.target.value)} className={kotak} /></label>
+          <label className="block"><span className="mb-1.5 block text-[13px] font-semibold">Jam pulang</span>
+            <input type="time" value={jp} onChange={(e) => setJp(e.target.value)} className={kotak} /></label>
+        </div>
+        <p className="mt-2 text-xs text-tinta-2">Kosongkan jam pulang bila petugas belum pulang. Presensi yang sudah ada ikut diubah; foto & laporannya tetap. Tercatat dengan label “Jam diatur Master Admin”.</p>
+        {jp !== '' && jp <= jd && <p className="mt-1 text-xs text-bata">Jam pulang harus setelah jam datang.</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          {jp !== '' && <Tombol varian="hantu" onClick={() => setJp('')}>Kosongkan jam pulang</Tombol>}
+          <Tombol varian="kedua" onClick={() => setBuka(false)}>Batal</Tombol>
+          <Tombol disabled={salah} memuat={m.isPending} onClick={() => m.mutate()}>Simpan</Tombol>
+        </div>
       </Jendela>
     </>
   );
@@ -118,6 +168,7 @@ function KartuPresensi({ a, p, judul, penggunaId }: { a: Aplikasi; p: Presensi; 
         <div className="font-semibold">{judul ?? `${p.hari}, ${tglPanjang(p.tanggal)}`}</div>
         <div className="flex items-center gap-3">
           <div className="font-display text-lg font-semibold angka">{jam(p.jamDatang)} – {jam(p.jamPulang)}</div>
+          {penggunaId && <TombolAturJam a={a} penggunaId={penggunaId} nama={judul ?? `${p.hari}, ${tglPanjang(p.tanggal)}`} tanggal={p.tanggal} datang={p.jamDatang} pulang={p.jamPulang} />}
           {penggunaId && <TombolReset a={a} tanggal={p.tanggal} penggunaId={penggunaId} nama={judul ?? `${p.hari}, ${tglPanjang(p.tanggal)}`} adaPulang={!!p.jamPulang} />}
         </div>
       </div>
@@ -216,7 +267,9 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
                       <p className="mt-2 text-[13px] text-tinta-2">{x.tidakHadir.keterangan}</p>
                       {x.tidakHadir.foto && <img src={`/api/aplikasi/${a.id}/rekap/foto-bukti/${x.tidakHadir.id}`} alt="Bukti" loading="lazy" className="mt-2 h-28 rounded-xl border border-garis object-cover" />}
                     </Kartu>
-                  ) : <Kartu className="flex items-center justify-between p-4"><span className="font-semibold">{x.pengguna.nama}</span><Lencana warna="merah">Tanpa keterangan</Lencana></Kartu>}
+                  ) : <Kartu className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="font-semibold">{x.pengguna.nama}</span>
+                    <span className="flex items-center gap-2"><Lencana warna="merah">Tanpa keterangan</Lencana>
+                      <TombolAturJam a={a} penggunaId={x.pengguna.id} nama={x.pengguna.nama} tanggal={hr.data!.tanggal} /></span></Kartu>}
               </motion.div>
             ))}
           </div>
@@ -234,6 +287,7 @@ function DetailPetugas({ a, p, bulan, tutup }: { a: Aplikasi; p: Pegawai | null;
   const [y, m] = bulan.split('-').map(Number);
   return (
     <Jendela buka={!!p} tutup={tutup} lebar="max-w-2xl" judul={p ? `${p.nama} · ${BULAN[m - 1]} ${y}` : ''}>
+      {p && <div className="mb-3 flex justify-end"><TombolAturJam a={a} penggunaId={p.id} nama={p.nama} pilihTanggal label="Atur jam tanggal lain" /></div>}
       {q.isLoading ? <Memuat /> : q.isError ? <p className="text-sm text-bata">{(q.error as Error).message}</p> : !q.data?.data.length && !q.data?.tidakHadir?.length ?
         <div className="py-10 text-center text-sm text-tinta-2"><Gambar className="mx-auto mb-2 size-8 opacity-40" />Belum ada presensi di bulan ini.</div> : (
           <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
