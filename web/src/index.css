@@ -90,3 +90,6 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 /* Wadah yang digulir menyamping (tabel, tab, kode) tidak boleh ikut "menangkap" gulir vertikal.
    Tanpa ini, selisih 1px tinggi isi membuat roda mouse/geser jari di atas tabel tidak menggulir halaman. */
 .overflow-x-auto { overflow-y: hidden; }
+
+/* Daftar aplikasi di menu samping (latar gelap): batang gulir tipis yang terang */
+.gulir-menu { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-kertas) 25%, transparent) transparent; }

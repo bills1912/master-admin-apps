@@ -63,8 +63,8 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
   const { user, keluar } = useSesi();
   const daftar = useQuery({ queryKey: ['aplikasi'], queryFn: () => api<Aplikasi[]>('/aplikasi') });
   return (
-    <div className="flex h-full flex-col overflow-x-hidden">
-      <div className={cx('flex items-center gap-3 pt-6 pb-5 transition-[padding]', ciut ? 'px-[18px]' : 'px-5')}>
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className={cx('flex shrink-0 items-center gap-3 pt-6 pb-5 transition-[padding]', ciut ? 'px-[18px]' : 'px-5')}>
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-kertas/10 text-kertas">
           <Logo className="size-6" />
         </div>
@@ -74,7 +74,9 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
         </Teks>
         {tutup && <button onClick={tutup} className="rounded-lg p-2 text-kertas/70 hover:bg-kertas/10" aria-label="Tutup menu"><X className="size-5" /></button>}
       </div>
-      <nav className="flex-1 space-y-1 px-3">
+      {/* Menu utama, tombol ciut dan kartu akun tetap di tempat; hanya daftar aplikasi terhubung yang bergulir */}
+      <nav className="flex min-h-0 flex-1 flex-col px-3">
+        <div className="shrink-0 space-y-1">
         {MENU.map((m) => (
           <Tip key={m.ke} teks={m.label} aktif={!!ciut}>
             <NavLink to={m.ke} end={m.ke === '/'} onClick={tutup} aria-label={m.label}
@@ -88,9 +90,11 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
             </NavLink>
           </Tip>
         ))}
+        </div>
         {!!daftar.data?.length && (
-          <div className="pt-4">
-            {!ciut && <div className="px-3 pb-1.5 text-[10px] font-bold tracking-wider text-kertas/40 uppercase">Aplikasi terhubung</div>}
+          <div className="flex min-h-0 flex-1 flex-col pt-4">
+            {!ciut && <div className="shrink-0 px-3 pb-1.5 text-[10px] font-bold tracking-wider text-kertas/40 uppercase">Aplikasi terhubung</div>}
+            <div className="gulir-menu -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-1 pb-2">
             {daftar.data.map((a) => (
               <Tip key={a.id} teks={`${a.nama}${a.status === 'galat' ? ' — bermasalah' : ''}`} aktif={!!ciut}>
                 <NavLink to={`/aplikasi/${a.id}`} onClick={tutup} aria-label={a.nama}
@@ -100,11 +104,12 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
                 </NavLink>
               </Tip>
             ))}
+            </div>
           </div>
         )}
       </nav>
       {alihCiut && (
-        <div className="px-3 pb-2">
+        <div className="shrink-0 px-3 pb-2">
           <Tip teks="Lebarkan menu" aktif={!!ciut}>
             <button onClick={alihCiut} aria-label={ciut ? 'Lebarkan menu' : 'Ciutkan menu'} aria-expanded={!ciut}
               className="flex h-10 w-full items-center gap-3 rounded-xl px-[15px] text-[13px] font-medium text-kertas/60 transition-colors hover:bg-kertas/10 hover:text-kertas">
@@ -114,7 +119,7 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
           </Tip>
         </div>
       )}
-      <div className={cx('m-3 mt-1 rounded-2xl bg-kertas/10', ciut ? 'p-1.5' : 'p-3')}>
+      <div className={cx('m-3 mt-1 shrink-0 rounded-2xl bg-kertas/10', ciut ? 'p-1.5' : 'p-3')}>
         <div className={cx('flex items-center gap-3', ciut && 'flex-col gap-1.5')}>
           <Tip teks={`${user!.nama} · Master`} aktif={!!ciut}>
             <div className="grid size-9 shrink-0 place-items-center rounded-full bg-kuningan font-bold text-white">{user!.nama.slice(0, 1).toUpperCase()}</div>
