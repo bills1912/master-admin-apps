@@ -9,6 +9,7 @@ import { motion } from 'motion/react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Download, Image as Gambar, RotateCcw, Users } from 'lucide-react';
 import { api, type Aplikasi } from '../lib/api';
 import { Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
+import { PilihJam, PilihTanggal } from '../components/Masukan';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 interface Pegawai { id: number; username: string; nama: string; jabatan: string; aktif: boolean; hadir: number; tanpaPulang: number; susulan: number; tidakHadir: number; izin?: number; sakit?: number; kemalangan?: number; cuti?: number; tanpaKeterangan?: number }
@@ -89,7 +90,6 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
     onError: (e: Error) => beri(e.message, 'galat'),
   });
   const salah = !tgl || !jd || (jp !== '' && jp <= jd);
-  const kotak = 'h-11 w-full rounded-xl border border-garis bg-white px-3 text-[15px] outline-none focus:border-hutan focus:ring-4 focus:ring-hutan/10';
   return (
     <>
       <Tombol kecil varian="kedua" ikon={<Clock className="size-4" />}
@@ -98,18 +98,14 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
         <p className="text-sm text-tinta-2">{nama}{!pilihTanggal && <> · {tglPanjang(tgl)}</>}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {pilihTanggal && (
-            <label className="block sm:col-span-2"><span className="mb-1.5 block text-[13px] font-semibold">Tanggal</span>
-              <input type="date" value={tgl} max={hariIni()} onChange={(e) => setTgl(e.target.value)} className={kotak} /></label>
+            <PilihTanggal className="sm:col-span-2" label="Tanggal" nilai={tgl} ubah={setTgl} min="2026-01-01" max={hariIni()} />
           )}
-          <label className="block"><span className="mb-1.5 block text-[13px] font-semibold">Jam datang</span>
-            <input type="time" value={jd} onChange={(e) => setJd(e.target.value)} className={kotak} /></label>
-          <label className="block"><span className="mb-1.5 block text-[13px] font-semibold">Jam pulang</span>
-            <input type="time" value={jp} onChange={(e) => setJp(e.target.value)} className={kotak} /></label>
+          <PilihJam label="Jam datang" nilai={jd} ubah={setJd} />
+          <PilihJam label="Jam pulang" nilai={jp} ubah={setJp} bolehKosong placeholder="Belum pulang" />
         </div>
         <p className="mt-2 text-xs text-tinta-2">Kosongkan jam pulang bila petugas belum pulang. Presensi yang sudah ada ikut diubah; foto & laporannya tetap. Tercatat dengan label “Jam diatur Master Admin”.</p>
         {jp !== '' && jp <= jd && <p className="mt-1 text-xs text-bata">Jam pulang harus setelah jam datang.</p>}
         <div className="mt-4 flex justify-end gap-2">
-          {jp !== '' && <Tombol varian="hantu" onClick={() => setJp('')}>Kosongkan jam pulang</Tombol>}
           <Tombol varian="kedua" onClick={() => setBuka(false)}>Batal</Tombol>
           <Tombol disabled={salah} memuat={m.isPending} onClick={() => m.mutate()}>Simpan</Tombol>
         </div>
@@ -212,8 +208,7 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
           ))}
         </div>
         {mode === 'bulanan' ? <PemilihBulan nilai={bulan} ubah={setBulan} /> :
-          <input type="date" value={tgl} min="2026-01-01" max={hariIni()} onChange={(e) => e.target.value && setTgl(e.target.value)}
-            className="h-10 rounded-xl border border-garis bg-white px-3 text-sm" aria-label="Tanggal" />}
+          <PilihTanggal kecil className="w-64" nilai={tgl} ubah={setTgl} min="2026-01-01" max={hariIni()} ariaLabel="Tanggal" />}
         {mode === 'bulanan' && bln.data && (
           <Tombol kecil varian="kedua" className="ml-auto" ikon={<Download className="size-4" />} onClick={() => unduhCsv(`rekap-presensi-${bln.data!.bulan}.csv`, [
             ['Nama', 'Username', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Tanpa presensi pulang', 'Susulan'],

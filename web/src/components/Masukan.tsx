@@ -5,7 +5,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Minus, Plus } from 'lucide-react';
 import { cx } from './ui';
 
 /* ---------- Posisi melayang (tidak terpotong tabel/kontainer) ---------- */
@@ -224,6 +224,162 @@ export function IsianSaran({ label, nilai, ubah, saran, placeholder, disabled, m
                 <button type="button" key={s} onPointerDown={(e) => e.preventDefault()} onClick={() => pilih(s)} onPointerEnter={() => setSorot(i)}
                   className={cx('block w-full rounded-xl px-3 py-1.5 text-left text-sm', sorot === i && 'bg-kertas-2')}>{s}</button>
               ))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+/* ---------- PilihTanggal (pengganti <input type="date">) ---------- */
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const HARI_PENDEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const keIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dariIso = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+
+export function PilihTanggal({ nilai, ubah, label, min, max, kecil, className, ariaLabel }: {
+  nilai: string; ubah: (iso: string) => void; label?: string; min?: string; max?: string; kecil?: boolean; className?: string; ariaLabel?: string;
+}) {
+  const [buka, setBuka] = useState(false);
+  const [lihat, setLihat] = useState(() => (nilai ? dariIso(nilai) : new Date()));
+  const tombol = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const pos = usePosisi(buka, tombol, 380, 300);
+  useKlikLuar(buka, [tombol, panel], () => setBuka(false));
+  useEffect(() => { if (buka) setLihat(nilai ? dariIso(nilai) : new Date()); }, [buka, nilai]);
+  useEffect(() => {
+    if (!buka) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setBuka(false); } };
+    window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true);
+  }, [buka]);
+
+  const y = lihat.getFullYear(), m = lihat.getMonth();
+  const geser = (new Date(y, m, 1).getDay() + 6) % 7; // Senin = kolom pertama
+  const jumlah = new Date(y, m + 1, 0).getDate();
+  const sel: (string | null)[] = [...Array(geser).fill(null), ...Array.from({ length: jumlah }, (_, i) => keIso(new Date(y, m, i + 1)))];
+  while (sel.length % 7) sel.push(null);
+  const hariIni = keIso(new Date());
+  const boleh = (iso: string) => (!min || iso >= min) && (!max || iso <= max);
+  const bisaMundur = !min || keIso(new Date(y, m, 0)) >= min;
+  const bisaMaju = !max || keIso(new Date(y, m + 1, 1)) <= max;
+  const teks = nilai ? (() => { const d = dariIso(nilai); return `${['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getDay()]}, ${d.getDate()} ${NAMA_BULAN[d.getMonth()]} ${d.getFullYear()}`; })() : 'Pilih tanggal';
+
+  return (
+    <div className={cx('block', className)}>
+      {label && <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>}
+      <button ref={tombol} type="button" onClick={() => setBuka(!buka)} aria-haspopup="dialog" aria-expanded={buka} aria-label={ariaLabel ?? label}
+        className={cx('flex w-full items-center gap-2 rounded-xl border bg-white text-left font-semibold text-tinta transition outline-none hover:border-tinta-2/40 focus-visible:border-hutan focus-visible:ring-4 focus-visible:ring-hutan/10',
+          kecil ? 'h-10 px-3 text-sm' : 'h-11 px-3.5 text-[15px]', buka ? 'border-hutan ring-4 ring-hutan/10' : 'border-garis')}>
+        <CalendarDays className="size-4 text-hutan" />
+        <span className={cx('min-w-0 flex-1 truncate', !nilai && 'font-normal text-tinta-2')}>{teks}</span>
+        <motion.span animate={{ rotate: buka ? 180 : 0 }}><ChevronDown className="size-4 text-tinta-2" /></motion.span>
+      </button>
+      {createPortal(
+        <AnimatePresence>
+          {buka && pos && (
+            <motion.div ref={panel} role="dialog" aria-label="Pilih tanggal"
+              initial={{ opacity: 0, y: pos.top !== undefined ? -6 : 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+              style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.max(pos.width, 300), transformOrigin: pos.top !== undefined ? 'top' : 'bottom' }}
+              className="z-[90] rounded-2xl border border-garis bg-kartu p-3 shadow-[0_20px_50px_-20px_rgb(29_43_36/0.45)]">
+              <div className="mb-2 flex items-center justify-between">
+                <button type="button" disabled={!bisaMundur} onClick={() => setLihat(new Date(y, m - 1, 1))} aria-label="Bulan sebelumnya"
+                  className="rounded-lg p-1.5 hover:bg-kertas-2 disabled:opacity-30"><ChevronLeft className="size-4" /></button>
+                <span className="font-display text-[15px] font-semibold">{NAMA_BULAN[m]} {y}</span>
+                <button type="button" disabled={!bisaMaju} onClick={() => setLihat(new Date(y, m + 1, 1))} aria-label="Bulan berikutnya"
+                  className="rounded-lg p-1.5 hover:bg-kertas-2 disabled:opacity-30"><ChevronRight className="size-4" /></button>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {HARI_PENDEK.map((h, i) => <span key={h} className={cx('py-1 text-[11px] font-semibold', i >= 5 ? 'text-bata/80' : 'text-tinta-2')}>{h}</span>)}
+                {sel.map((iso, i) => {
+                  if (!iso) return <span key={`k${i}`} />;
+                  const aktif = iso === nilai, ok = boleh(iso), libur = i % 7 >= 5;
+                  return (
+                    <button key={iso} type="button" disabled={!ok} onClick={() => { ubah(iso); setBuka(false); tombol.current?.focus(); }}
+                      className={cx('relative h-9 rounded-xl text-sm transition angka',
+                        aktif ? 'bg-hutan font-semibold text-kertas shadow-sm' : ok ? cx('hover:bg-hutan-muda', libur ? 'text-bata' : 'text-tinta') : 'cursor-not-allowed text-tinta-2/35',
+                        iso === hariIni && !aktif && 'ring-1 ring-hutan/50 font-semibold')}>
+                      {Number(iso.slice(8))}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex justify-end border-t border-garis pt-2">
+                <button type="button" disabled={!boleh(hariIni)} onClick={() => { ubah(hariIni); setBuka(false); }}
+                  className="rounded-lg px-2.5 py-1 text-[13px] font-semibold text-hutan hover:bg-hutan-muda disabled:opacity-30">Hari ini</button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+/* ---------- PilihJam (pengganti <input type="time">), format 24 jam ---------- */
+export function PilihJam({ nilai, ubah, label, bolehKosong, placeholder = 'Belum diisi', className, ariaLabel }: {
+  nilai: string; ubah: (jj_mm: string) => void; label?: string; bolehKosong?: boolean; placeholder?: string; className?: string; ariaLabel?: string;
+}) {
+  const [buka, setBuka] = useState(false);
+  const tombol = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const kolomJam = useRef<HTMLDivElement>(null);
+  const kolomMenit = useRef<HTMLDivElement>(null);
+  const pos = usePosisi(buka, tombol, 330, 220);
+  useKlikLuar(buka, [tombol, panel], () => setBuka(false));
+  const [j, mn] = nilai ? nilai.split(':').map(Number) : [NaN, NaN];
+  const atur = (jam: number, menit: number) => ubah(`${String(jam).padStart(2, '0')}:${String(menit).padStart(2, '0')}`);
+  useEffect(() => {
+    if (!buka) return;
+    const t = setTimeout(() => {
+      kolomJam.current?.querySelector<HTMLElement>('[data-aktif="1"]')?.scrollIntoView({ block: 'center' });
+      kolomMenit.current?.querySelector<HTMLElement>('[data-aktif="1"]')?.scrollIntoView({ block: 'center' });
+    }, 30);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setBuka(false); } };
+    window.addEventListener('keydown', k, true);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', k, true); };
+  }, [buka]);
+  const tinggiKolom = Math.max(120, Math.min(224, (pos?.maxH ?? 330) - 92));
+  const sel = (aktif: boolean) => cx('w-full rounded-lg py-1.5 text-center text-sm angka transition', aktif ? 'bg-hutan font-semibold text-kertas' : 'text-tinta hover:bg-hutan-muda');
+
+  return (
+    <div className={cx('block', className)}>
+      {label && <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>}
+      <button ref={tombol} type="button" onClick={() => setBuka(!buka)} aria-haspopup="dialog" aria-expanded={buka} aria-label={ariaLabel ?? label}
+        className={cx('flex h-11 w-full items-center gap-2 rounded-xl border bg-white px-3.5 text-left text-[15px] font-semibold text-tinta transition outline-none hover:border-tinta-2/40 focus-visible:border-hutan focus-visible:ring-4 focus-visible:ring-hutan/10',
+          buka ? 'border-hutan ring-4 ring-hutan/10' : 'border-garis')}>
+        <Clock className="size-4 text-hutan" />
+        <span className={cx('flex-1 angka', !nilai && 'font-normal text-tinta-2')}>{nilai ? nilai.replace(':', '.') : placeholder}</span>
+        <motion.span animate={{ rotate: buka ? 180 : 0 }}><ChevronDown className="size-4 text-tinta-2" /></motion.span>
+      </button>
+      {createPortal(
+        <AnimatePresence>
+          {buka && pos && (
+            <motion.div ref={panel} role="dialog" aria-label="Pilih jam"
+              initial={{ opacity: 0, y: pos.top !== undefined ? -6 : 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+              style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.max(pos.width, 220), maxHeight: pos.maxH, transformOrigin: pos.top !== undefined ? 'top' : 'bottom' }}
+              className="z-[90] rounded-2xl border border-garis bg-kartu p-2 shadow-[0_20px_50px_-20px_rgb(29_43_36/0.45)]">
+              <div className="grid grid-cols-2 gap-2 px-1 pb-1 text-center text-[11px] font-semibold text-tinta-2"><span>Jam</span><span>Menit</span></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div ref={kolomJam} style={{ height: tinggiKolom }} className="space-y-0.5 overflow-y-auto overscroll-contain pr-1">
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <button key={h} type="button" data-aktif={h === j ? '1' : '0'} className={sel(h === j)} onClick={() => atur(h, Number.isNaN(mn) ? 0 : mn)}>{String(h).padStart(2, '0')}</button>
+                  ))}
+                </div>
+                <div ref={kolomMenit} style={{ height: tinggiKolom }} className="space-y-0.5 overflow-y-auto overscroll-contain pr-1">
+                  {Array.from({ length: 60 }, (_, x) => (
+                    <button key={x} type="button" data-aktif={x === mn ? '1' : '0'} className={sel(x === mn)} onClick={() => atur(Number.isNaN(j) ? 7 : j, x)}>{String(x).padStart(2, '0')}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-garis pt-2">
+                {bolehKosong ? <button type="button" onClick={() => { ubah(''); setBuka(false); }} className="rounded-lg px-2.5 py-1 text-[13px] font-semibold text-bata hover:bg-bata-muda">Kosongkan</button> : <span />}
+                <button type="button" onClick={() => setBuka(false)} className="rounded-lg bg-hutan px-3 py-1 text-[13px] font-semibold text-kertas">Selesai</button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>,
