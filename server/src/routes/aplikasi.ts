@@ -209,8 +209,13 @@ r.post('/:id/satker/:sid/pengguna', h(async (req, res) => {
 r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   const a = await ambil(req); const uidTeks = String(req.params.uid); const uid = idPengguna.parse(/^\d+$/.test(uidTeks) ? Number(uidTeks) : uidTeks);
   const p = z.object({ satkerId: z.number().int().positive().optional(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
-    aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional() }).strict().safeParse(req.body);
+    aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional(),
+    // hanya untuk aplikasi yang mengumumkan fitur 'ubah-data-pengguna'
+    username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,30}$/, 'Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.').optional(),
+    jabatan: z.string().trim().max(100).optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  if ((p.data.username !== undefined || p.data.jabatan !== undefined) && !punya(a, 'ubah-data-pengguna'))
+    return res.status(400).json({ pesan: 'Aplikasi ini belum mendukung ubah username/jabatan dari Master Admin.' });
   if (a.info?.aplikasi === 'seemitra-lite' && !p.data.satkerId) return res.status(400).json({ pesan: 'Sertakan satker pengguna.' });
   // hanya Seemitra yang butuh satkerId (id pengguna bisa sama di satker lain)
   const body = a.info?.aplikasi === 'seemitra-lite' ? p.data : (({ satkerId: _s, ...x }) => x)(p.data);

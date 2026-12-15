@@ -557,6 +557,8 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
     } catch (e) { beri((e as Error).message, 'galat'); }
   };
   const [hapus, setHapus] = useState<PenggunaApp | null>(null);
+  const [edit, setEdit] = useState<PenggunaApp | null>(null);
+  const bisaUbahData = !tanpaAkun && !viaUndangan;
   const batal = async (u: PenggunaApp) => {
     if (!(await tanya({ judul: 'Batalkan undangan?', teks: `Tautan undangan untuk ${u.nama} tidak bisa dipakai lagi.`, bahaya: true, ya: 'Batalkan' }))) return;
     try { await api(`/aplikasi/${a.id}/undangan/batal`, { body: { id: u.id } }); beri('Undangan dibatalkan.'); segar(); } catch (e) { beri((e as Error).message, 'galat'); }
@@ -634,6 +636,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                   <Tombol kecil varian="hantu" ikon={<Copy className="size-3.5" />} onClick={() => tautanBaru(u)}>Salin tautan baru</Tombol>
                   <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => hapusUndangan(u)}>Hapus undangan</Tombol>
                 </> : punya(a, 'batal-undangan') && <Tombol kecil varian="hantu" ikon={<XCircle className="size-3.5" />} onClick={() => batal(u)}>Batalkan undangan</Tombol>) : <>
+                  {bisaUbahData && <Tombol kecil varian="hantu" ikon={<Pencil className="size-3.5" />} onClick={() => setEdit(u)}>Ubah data</Tombol>}
                   {sso && u.aktif && <TombolBuka kecil a={a} satkerId={satker?.id ?? null} penggunaId={u.id}>Masuk sebagai</TombolBuka>}
                   {u.terkunci && <Tombol kecil varian="hantu" ikon={<Unlock className="size-3.5" />} onClick={() => ubah(u, { bukaKunci: true })}>Buka kunci</Tombol>}
                   {!tanpaAkun && <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>}
@@ -650,7 +653,56 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
       )}
       <JendelaRahasia data={rahasia} tutup={() => setRahasia(null)} />
       <JendelaHapusPengguna a={a} satker={satker} u={hapus} tutup={() => setHapus(null)} selesai={() => { setHapus(null); segar(); }} />
+      <JendelaUbahPengguna a={a} satker={satker} u={edit} tutup={() => setEdit(null)} selesai={() => { setEdit(null); segar(); }} />
     </>
+  );
+}
+
+/** Ubah data pengguna: nama & peran untuk semua aplikasi; username & jabatan bila aplikasi mendukung ('ubah-data-pengguna'). */
+function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; satker: SatkerApp | null; u: PenggunaApp | null; tutup: () => void; selesai: () => void }) {
+  const { beri } = useNotif();
+  const peran = a.info?.peran ?? [];
+  const lengkap = punya(a, 'ubah-data-pengguna');
+  const labelAkun = a.info?.isianAkun?.label ?? 'Username';
+  const [d, setD] = useState({ nama: '', username: '', jabatan: '', peran: '' });
+  const [memuat, setMemuat] = useState(false);
+  useEffect(() => { if (u) setD({ nama: u.nama, username: u.username, jabatan: u.jabatan ?? '', peran: u.peran }); }, [u]);
+  if (!u) return <Jendela buka={false} tutup={tutup} judul="">{null}</Jendela>;
+  const un = d.username.trim().toLowerCase();
+  const body: Record<string, unknown> = {};
+  if (d.nama.trim() !== u.nama) body.nama = d.nama.trim();
+  if (peran.length > 1 && d.peran !== u.peran) body.peran = d.peran;
+  if (lengkap && un !== u.username) body.username = un;
+  if (lengkap && u.jabatan !== undefined && d.jabatan.trim() !== (u.jabatan ?? '')) body.jabatan = d.jabatan.trim();
+  const salah = d.nama.trim().length < 2 ? 'Nama minimal 2 karakter.'
+    : lengkap && !/^[a-z0-9._]{3,30}$/.test(un) ? `${labelAkun} 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.` : null;
+  const kosong = !Object.keys(body).length;
+  const simpan = async () => {
+    if (salah || kosong) return;
+    setMemuat(true);
+    try {
+      await api(`/aplikasi/${a.id}/pengguna/${u.id}`, { method: 'PATCH', body: { ...(satker ? { satkerId: satker.id } : {}), ...body } });
+      beri(`Data ${d.nama.trim()} diperbarui.`); selesai();
+    } catch (e) { beri((e as Error).message, 'galat'); } finally { setMemuat(false); }
+  };
+  return (
+    <Jendela buka={!!u} tutup={tutup} judul="Ubah data pengguna" lebar="max-w-md"
+      kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol>
+        <Tombol ikon={<CheckCircle2 className="size-4" />} memuat={memuat} disabled={!!salah || kosong} onClick={simpan}>Simpan</Tombol></>}>
+      <div className="space-y-4">
+        <Isian label="Nama lengkap" value={d.nama} onChange={(e) => setD({ ...d, nama: e.target.value })} maxLength={100} autoFocus />
+        {lengkap ? (
+          <Isian label={labelAkun} value={d.username} onChange={(e) => setD({ ...d, username: e.target.value.toLowerCase().replace(/\s/g, '') })} maxLength={30}
+            autoComplete="off" spellCheck={false}
+            bantuan={un !== u.username ? `Login berikutnya memakai “${un}”. Sesi yang sedang aktif tetap berjalan.` : 'Huruf kecil, angka, titik, atau garis bawah.'} />
+        ) : <p className="text-xs text-tinta-2">{labelAkun}: <b>{u.username}</b> (tidak bisa diubah dari Master Admin untuk aplikasi ini).</p>}
+        {lengkap && u.jabatan !== undefined && (
+          <Isian label="Jabatan / keterangan" value={d.jabatan} onChange={(e) => setD({ ...d, jabatan: e.target.value })} maxLength={100} placeholder="mis. Petugas Kebersihan" />
+        )}
+        {peran.length > 1 && <Pilih label="Peran" nilai={d.peran} ubah={(v) => setD({ ...d, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
+        {salah && <p className="text-xs text-bata">{salah}</p>}
+      </div>
+    </Jendela>
   );
 }
 
