@@ -17,7 +17,7 @@ const WARNA_TH: Record<string, 'biru' | 'merah' | 'ungu' | undefined> = { izin: 
 interface Presensi {
   id: number; tanggal: string; hari: string; jamDatang: string | null; jamPulang: string | null; statusDatang: string | null; statusPulang: string | null;
   menitTerlambat: number; jarakDatang: number | null; jarakPulang: number | null; fotoDatang: boolean; fotoPulang: boolean; fotoSusulan: boolean;
-  laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; susulan: boolean; susulanPada: string | null;
+  laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; fotoGaleri?: string[]; susulan: boolean; susulanPada: string | null;
 }
 /** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
 const durasi = (m: number) => (m < 60 ? `${m} menit` : m % 60 === 0 ? `${Math.floor(m / 60)} jam` : `${Math.floor(m / 60)} jam ${m % 60} menit`);
@@ -51,6 +51,7 @@ function LencanaPresensi({ p }: { p: Presensi }) {
     {!p.jamPulang && <Lencana>Belum pulang</Lencana>}
     {p.susulan && <Lencana warna="ungu">Susulan</Lencana>}
     {(p.jumlahPulang ?? 0) > 1 && <Lencana warna="hijau">Pulang direkam {p.jumlahPulang}×</Lencana>}
+    {!!p.fotoGaleri?.length && <Lencana warna="merah">Foto dari galeri ({p.fotoGaleri.join(', ')})</Lencana>}
   </span>;
 }
 
