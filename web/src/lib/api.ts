@@ -87,7 +87,9 @@ export interface PenggunaApp {
 export interface SesiApp { id: string; username: string; satkerKode?: string; satkerNama?: string; ip?: string | null; perangkat?: string | null; dibuat: string; terakhirAktif: string; lewatMasterAdmin?: boolean }
 export interface LogMasukApp { id: number; waktu: string; username: string; ip?: string | null; perangkat?: string | null; hasil: string; berhasil: boolean; satkerKode?: string | null; satkerNama?: string | null }
 export interface KunciApp { id: number; nama: string; awalan: string; izin: 'baca' | 'unggah' | 'tetapkan'; dibuatPada: string; dipakaiPada: string | null; dipakaiIp: string | null; dicabutPada: string | null }
-export interface IsianPengaturan { kunci: string; label: string; jenis: 'pilihan' | 'teks' | 'angka' | 'saklar'; nilai: string | number | boolean; bantuan?: string; opsi?: { nilai: string; label: string; keterangan?: string }[]; min?: number; max?: number }
+export interface IsianPengaturan { kunci: string; label: string; jenis: 'pilihan' | 'teks' | 'angka' | 'saklar' | 'peta'; nilai: string | number | boolean; bantuan?: string; opsi?: { nilai: string; label: string; keterangan?: string }[]; min?: number; max?: number;
+  /** jenis 'peta': kunci isian lain yang diatur lewat peta */
+  kunciLat?: string; kunciLng?: string; kunciRadius?: string; kunciToleransi?: string }
 /** Kendali fitur (fitur 'kendali-fitur'): fitur di dalam aplikasi yang bisa diaktifkan/dinonaktifkan per satker, peran, atau pengguna */
 export interface PengecualianFitur { satkerId?: number | null; peran?: string | null; penggunaId?: number | string | null; aktif: boolean; label?: string | null }
 export interface FiturApp { kode: string; nama: string; keterangan?: string; grup?: string; aktif: boolean; pengecualian: PengecualianFitur[]; catatan?: string }

@@ -21,7 +21,8 @@ export function pasangKeamanan(app: Express) {
         'script-src': ["'self'", 'https://challenges.cloudflare.com'],
         'frame-src': ['https://challenges.cloudflare.com'],
         'connect-src': ["'self'", 'https://challenges.cloudflare.com'],
-        'img-src': ["'self'", 'data:'],
+        // ubin peta untuk pemilih titik (Google Hybrid/Satelit & OpenStreetMap)
+        'img-src': ["'self'", 'data:', 'https://mt0.google.com', 'https://mt1.google.com', 'https://mt2.google.com', 'https://mt3.google.com', 'https://tile.openstreetmap.org'],
         'style-src': ["'self'", "'unsafe-inline'"],
         'font-src': ["'self'", 'data:'],
         'object-src': ["'none'"],

@@ -23,6 +23,7 @@ import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
 import { TabRekapPresensi } from './RekapPresensi';
+import { PetaTitik } from '../components/PetaTitik';
 
 type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
@@ -929,6 +930,9 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
   if (q.isError) return <Kartu className="p-6 text-sm text-bata">{(q.error as Error).message}</Kartu>;
   const nilai = (i: IsianPengaturan) => (i.kunci in ubahan ? ubahan[i.kunci] : i.nilai);
   const set = (i: IsianPengaturan, v: string | number | boolean) => setUbahan((u) => { const x = { ...u }; if (v === i.nilai) delete x[i.kunci]; else x[i.kunci] = v; return x; });
+  const semuaIsian = q.data!.bagian.flatMap((b) => b.isian);
+  const cari = (k?: string) => (k ? semuaIsian.find((x) => x.kunci === k) : undefined);
+  const angka = (i?: IsianPengaturan) => (i ? Number(String(nilai(i) ?? '').replace(',', '.')) : NaN);
   return (
     <div className="space-y-5">
       {q.data!.bagian.map((b, bi) => (
@@ -960,6 +964,19 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
                     <Isian label={i.label} bantuan={i.bantuan} type={i.jenis === 'angka' ? 'number' : 'text'} min={i.min} max={i.max} value={String(nilai(i) ?? '')}
                       onChange={(e) => set(i, i.jenis === 'angka' ? Number(e.target.value) : e.target.value)} />
                   )}
+                  {i.jenis === 'peta' && (() => {
+                    const iLat = cari(i.kunciLat), iLng = cari(i.kunciLng), iRad = cari(i.kunciRadius), iTol = cari(i.kunciToleransi);
+                    if (!iLat || !iLng) return null;
+                    return (
+                      <div>
+                        <span className="mb-1.5 block text-[13px] font-semibold">{i.label}</span>
+                        <PetaTitik lat={angka(iLat)} lng={angka(iLng)} radius={iRad ? angka(iRad) : 0} toleransi={iTol ? angka(iTol) : 0}
+                          awal={{ lat: Number(String(iLat.nilai)), lng: Number(String(iLng.nilai)) }}
+                          ubah={(la, ln) => { set(iLat, typeof iLat.nilai === 'number' ? la : String(la)); set(iLng, typeof iLng.nilai === 'number' ? ln : String(ln)); }} />
+                        {i.bantuan && <p className="mt-1.5 text-xs text-tinta-2">{i.bantuan}</p>}
+                      </div>
+                    );
+                  })()}
                   {i.jenis === 'saklar' && (
                     <div className="flex items-center justify-between gap-3"><span><span className="block text-sm font-semibold">{i.label}</span>{i.bantuan && <span className="text-xs text-tinta-2">{i.bantuan}</span>}</span>
                       <Sakelar nilai={Boolean(nilai(i))} ubah={(v) => set(i, v)} ariaLabel={i.label} /></div>
