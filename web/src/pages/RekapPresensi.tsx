@@ -4,14 +4,14 @@
  * Foto diambil lewat server Master Admin (permintaan bertanda), tidak langsung dari aplikasi.
  */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Image as Gambar, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Image as Gambar, RotateCcw, Users } from 'lucide-react';
 import { api, type Aplikasi } from '../lib/api';
-import { Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut } from '../components/ui';
+import { Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-interface Pegawai { id: number; username: string; nama: string; jabatan: string; aktif: boolean; hadir: number; terlambat: number; menitTerlambat: number; tanpaPulang: number; pulangCepat: number; susulan: number; tidakHadir: number; izin?: number; sakit?: number; kemalangan?: number; cuti?: number; tanpaKeterangan?: number }
+interface Pegawai { id: number; username: string; nama: string; jabatan: string; aktif: boolean; hadir: number; tanpaPulang: number; susulan: number; tidakHadir: number; izin?: number; sakit?: number; kemalangan?: number; cuti?: number; tanpaKeterangan?: number }
 interface TidakHadir { id: number; tanggal: string; hari: string; jenis: string; namaJenis: string; keterangan: string; foto: boolean }
 const WARNA_TH: Record<string, 'biru' | 'merah' | 'ungu' | undefined> = { izin: 'biru', sakit: 'merah', kemalangan: undefined, cuti: 'ungu' };
 interface Presensi {
@@ -20,7 +20,6 @@ interface Presensi {
   laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; fotoGaleri?: string[]; susulan: boolean; susulanPada: string | null;
 }
 /** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
-const durasi = (m: number) => (m < 60 ? `${m} menit` : m % 60 === 0 ? `${Math.floor(m / 60)} jam` : `${Math.floor(m / 60)} jam ${m % 60} menit`);
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
 const tglPanjang = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
 const kodeBulan = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -46,8 +45,6 @@ function unduhCsv(nama: string, baris: (string | number)[][]) {
 
 function LencanaPresensi({ p }: { p: Presensi }) {
   return <span className="flex flex-wrap gap-1">
-    {p.statusDatang === 'terlambat' && <Lencana warna="merah">Terlambat {durasi(p.menitTerlambat)}</Lencana>}
-    {p.statusPulang === 'cepat' && <Lencana warna="emas">Pulang cepat</Lencana>}
     {!p.jamPulang && <Lencana>Belum pulang</Lencana>}
     {p.susulan && <Lencana warna="ungu">Susulan</Lencana>}
     {(p.jumlahPulang ?? 0) > 1 && <Lencana warna="hijau">Pulang direkam {p.jumlahPulang}×</Lencana>}
@@ -71,12 +68,58 @@ function Foto({ a, p, jenis }: { a: Aplikasi; p: Presensi; jenis: 'datang' | 'pu
   );
 }
 
-function KartuPresensi({ a, p, judul }: { a: Aplikasi; p: Presensi; judul?: string }) {
+/** Tombol reset presensi (uji coba / koreksi). Tanpa penggunaId = semua petugas pada tanggal itu. */
+function TombolReset({ a, tanggal, penggunaId, nama, adaPulang = true, kecil = true, label = 'Reset' }:
+  { a: Aplikasi; tanggal: string; penggunaId?: number; nama: string; adaPulang?: boolean; kecil?: boolean; label?: string }) {
+  const [buka, setBuka] = useState(false);
+  const [bagian, setBagian] = useState<'semua' | 'pulang'>('semua');
+  const qc = useQueryClient(); const { beri } = useNotif();
+  const m = useMutation({
+    mutationFn: () => api<{ jumlah: number }>(`/aplikasi/${a.id}/rekap/reset`, { method: 'POST', body: { tanggal, bagian, ...(penggunaId ? { penggunaId } : {}) } }),
+    onSuccess: (r) => {
+      beri(`Presensi ${tglPanjang(tanggal)} direset (${r.jumlah} petugas).`);
+      setBuka(false);
+      for (const k of ['rekap', 'rekap-harian', 'rekap-pengguna']) qc.invalidateQueries({ queryKey: [k, a.id] });
+    },
+    onError: (e: Error) => beri(e.message, 'galat'),
+  });
+  const opsi = [
+    { k: 'semua' as const, judul: 'Datang & pulang', ket: 'Presensi tanggal itu dihapus seluruhnya (foto & laporan ikut terhapus). Petugas bisa presensi datang lagi.' },
+    ...(adaPulang ? [{ k: 'pulang' as const, judul: 'Pulang saja', ket: 'Jam datang tetap. Presensi pulang, laporan, dan fotonya dihapus sehingga petugas bisa merekam pulang lagi.' }] : []),
+  ];
+  return (
+    <>
+      <Tombol kecil={kecil} varian="kedua" ikon={<RotateCcw className="size-4" />} onClick={() => { setBagian('semua'); setBuka(true); }}>{label}</Tombol>
+      <Jendela buka={buka} tutup={() => setBuka(false)} judul="Reset presensi?" lebar="max-w-md">
+        <p className="text-sm text-tinta-2">{nama} · {tglPanjang(tanggal)}</p>
+        <div className="mt-4 grid gap-2">
+          {opsi.map((o) => (
+            <button key={o.k} type="button" onClick={() => setBagian(o.k)}
+              className={cx('rounded-2xl border p-3 text-left transition', bagian === o.k ? 'border-bata bg-bata-muda/50 ring-4 ring-bata/10' : 'border-garis hover:border-tinta-2/40')}>
+              <span className="block text-sm font-semibold">{o.judul}</span>
+              <span className="mt-0.5 block text-xs text-tinta-2">{o.ket}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-bata">Tidak bisa dibatalkan.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Tombol varian="kedua" onClick={() => setBuka(false)}>Batal</Tombol>
+          <Tombol varian="bahaya" memuat={m.isPending} onClick={() => m.mutate()}>Reset</Tombol>
+        </div>
+      </Jendela>
+    </>
+  );
+}
+
+function KartuPresensi({ a, p, judul, penggunaId }: { a: Aplikasi; p: Presensi; judul?: string; penggunaId?: number }) {
   return (
     <Kartu className="p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="font-semibold">{judul ?? `${p.hari}, ${tglPanjang(p.tanggal)}`}</div>
-        <div className="font-display text-lg font-semibold angka">{jam(p.jamDatang)} – {jam(p.jamPulang)}</div>
+        <div className="flex items-center gap-3">
+          <div className="font-display text-lg font-semibold angka">{jam(p.jamDatang)} – {jam(p.jamPulang)}</div>
+          {penggunaId && <TombolReset a={a} tanggal={p.tanggal} penggunaId={penggunaId} nama={judul ?? `${p.hari}, ${tglPanjang(p.tanggal)}`} adaPulang={!!p.jamPulang} />}
+        </div>
       </div>
       <div className="mt-1.5"><LencanaPresensi p={p} /></div>
       {p.kegiatan && p.kegiatan.length > 0 ? (
@@ -122,21 +165,21 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
             className="h-10 rounded-xl border border-garis bg-white px-3 text-sm" aria-label="Tanggal" />}
         {mode === 'bulanan' && bln.data && (
           <Tombol kecil varian="kedua" className="ml-auto" ikon={<Download className="size-4" />} onClick={() => unduhCsv(`rekap-presensi-${bln.data!.bulan}.csv`, [
-            ['Nama', 'Username', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Terlambat (kali)', 'Terlambat (menit)', 'Tanpa presensi pulang', 'Pulang cepat', 'Susulan'],
+            ['Nama', 'Username', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Tanpa presensi pulang', 'Susulan'],
             ...bln.data!.pegawai.map((p) => [p.nama, p.username, p.hadir, p.izin ?? 0, p.sakit ?? 0, p.kemalangan ?? 0, p.cuti ?? 0, p.tanpaKeterangan ?? p.tidakHadir,
-              p.terlambat, p.menitTerlambat, p.tanpaPulang, p.pulangCepat, p.susulan]),
+              p.tanpaPulang, p.susulan]),
           ])}>Unduh CSV</Tombol>
         )}
       </div>
 
       {mode === 'bulanan' && (bln.isLoading ? <Memuat /> : bln.isError ? <Kartu className="p-6 text-sm text-bata">{(bln.error as Error).message}</Kartu> : (
         <>
-          <p className="text-sm text-tinta-2">{bln.data!.hariKerja} hari kerja (Senin–Jumat) sampai hari ini. Klik nama untuk melihat laporan dan foto.</p>
+          <p className="text-sm text-tinta-2">{bln.data!.hariKerja} hari wajib presensi sampai hari ini (setiap hari, termasuk Sabtu/Minggu & tanggal merah). Klik nama untuk melihat laporan dan foto.</p>
           {!bln.data!.pegawai.length ? <Kartu className="p-10 text-center text-sm text-tinta-2">Belum ada petugas outsourcing. Tambahkan di tab Pengguna.</Kartu> : (
             <Kartu className="overflow-x-auto">
               <table className="w-full text-[13px]">
                 <thead><tr className="border-b border-garis bg-kertas-2/50 text-left text-[11px] font-bold tracking-wide text-tinta-2 uppercase">
-                  {['Petugas', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Terlambat', 'Tanpa pulang', 'Susulan'].map((j) => <th key={j} className="px-4 py-3 whitespace-nowrap">{j}</th>)}
+                  {['Petugas', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Tanpa pulang', 'Susulan'].map((j) => <th key={j} className="px-4 py-3 whitespace-nowrap">{j}</th>)}
                 </tr></thead>
                 <tbody>{bln.data!.pegawai.map((p) => (
                   <tr key={p.id} className="cursor-pointer border-b border-garis/60 last:border-0 hover:bg-kertas-2/40" onClick={() => setDetail(p)}>
@@ -147,7 +190,6 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
                     <td className="px-4 py-2.5 angka">{p.kemalangan ?? 0}</td>
                     <td className="px-4 py-2.5 angka">{p.cuti ?? 0}</td>
                     <td className={cx('px-4 py-2.5 angka', (p.tanpaKeterangan ?? p.tidakHadir) > 0 && 'text-bata')}>{p.tanpaKeterangan ?? p.tidakHadir}</td>
-                    <td className="px-4 py-2.5 angka">{p.terlambat}× <span className="text-tinta-2">({durasi(p.menitTerlambat)})</span></td>
                     <td className="px-4 py-2.5 angka">{p.tanpaPulang}</td>
                     <td className="px-4 py-2.5 angka">{p.susulan}</td>
                   </tr>
@@ -160,11 +202,14 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
 
       {mode === 'harian' && (hr.isLoading ? <Memuat /> : hr.isError ? <Kartu className="p-6 text-sm text-bata">{(hr.error as Error).message}</Kartu> : (
         <>
-          <p className="text-sm text-tinta-2">{hr.data!.hari}, {tglPanjang(hr.data!.tanggal)} · hadir {hr.data!.data.filter((x) => x.presensi).length} dari {hr.data!.data.length} petugas</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-tinta-2">{hr.data!.hari}, {tglPanjang(hr.data!.tanggal)} · hadir {hr.data!.data.filter((x) => x.presensi).length} dari {hr.data!.data.length} petugas</p>
+            {hr.data!.data.some((x) => x.presensi) && <TombolReset a={a} tanggal={hr.data!.tanggal} nama="Semua petugas" label="Reset semua tanggal ini" />}
+          </div>
           <div className="grid gap-3 lg:grid-cols-2">
             {hr.data!.data.map((x, i) => (
               <motion.div key={x.pengguna.id} {...urut(i)}>
-                {x.presensi ? <KartuPresensi a={a} p={x.presensi} judul={x.pengguna.nama} /> :
+                {x.presensi ? <KartuPresensi a={a} p={x.presensi} judul={x.pengguna.nama} penggunaId={x.pengguna.id} /> :
                   x.tidakHadir ? (
                     <Kartu className="p-4">
                       <div className="flex items-center justify-between gap-2"><span className="font-semibold">{x.pengguna.nama}</span><Lencana warna={WARNA_TH[x.tidakHadir.jenis]}>{x.tidakHadir.namaJenis}</Lencana></div>
@@ -207,7 +252,7 @@ function DetailPetugas({ a, p, bulan, tutup }: { a: Aplikasi; p: Pegawai | null;
                 </ul>
               </Kartu>
             )}
-            {q.data!.data.map((x) => <KartuPresensi key={x.id} a={a} p={x} />)}
+            {q.data!.data.map((x) => <KartuPresensi key={x.id} a={a} p={x} penggunaId={p!.id} />)}
           </div>
         )}
     </Jendela>

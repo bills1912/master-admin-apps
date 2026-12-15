@@ -346,6 +346,13 @@ r.get('/:id/rekap/pengguna/:uid', h(async (req, res) => {
   const uid = idP.parse(req.params.uid); const bulan = String(req.query.bulan ?? '');
   res.json(await ke(a, 'GET', `/api/master/rekap/pengguna/${uid}${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
 }));
+/** Reset presensi satu tanggal (uji coba / koreksi): 'semua' = datang & pulang dihapus, 'pulang' = hanya pulang & laporan. */
+const skemaReset = z.object({ tanggal: z.string().regex(reTanggal), bagian: z.enum(['semua', 'pulang']), penggunaId: z.number().int().positive().optional() });
+r.post('/:id/rekap/reset', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const b = skemaReset.parse(req.body);
+  res.json(await ke(a, 'POST', '/api/master/presensi/reset', b));
+}));
 r.get('/:id/rekap/foto/:pid/:jenis', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
   const pid = idP.parse(req.params.pid); const jenis = z.string().regex(/^(datang|pulang|susulan|pulang-\d+)$/).parse(req.params.jenis);
