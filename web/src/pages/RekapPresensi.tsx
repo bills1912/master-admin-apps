@@ -10,6 +10,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, Download, Image as Gamb
 import { api, type Aplikasi } from '../lib/api';
 import { Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { PilihJam, PilihTanggal } from '../components/Masukan';
+import { TombolEksporPresensi } from './EksporPresensi';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 interface Pegawai { id: number; username: string; nama: string; jabatan: string; aktif: boolean; hadir: number; tanpaPulang: number; susulan: number; tidakHadir: number; izin?: number; sakit?: number; kemalangan?: number; cuti?: number; tanpaKeterangan?: number }
@@ -209,8 +210,9 @@ export function TabRekapPresensi({ a }: { a: Aplikasi }) {
         </div>
         {mode === 'bulanan' ? <PemilihBulan nilai={bulan} ubah={setBulan} /> :
           <PilihTanggal kecil className="w-64" nilai={tgl} ubah={setTgl} min="2026-01-01" max={hariIni()} ariaLabel="Tanggal" />}
+        <TombolEksporPresensi a={a} className="ml-auto" />
         {mode === 'bulanan' && bln.data && (
-          <Tombol kecil varian="kedua" className="ml-auto" ikon={<Download className="size-4" />} onClick={() => unduhCsv(`rekap-presensi-${bln.data!.bulan}.csv`, [
+          <Tombol kecil varian="kedua" ikon={<Download className="size-4" />} onClick={() => unduhCsv(`rekap-presensi-${bln.data!.bulan}.csv`, [
             ['Nama', 'Username', 'Hadir', 'Izin', 'Sakit', 'Kemalangan', 'Cuti', 'Tanpa keterangan', 'Tanpa presensi pulang', 'Susulan'],
             ...bln.data!.pegawai.map((p) => [p.nama, p.username, p.hadir, p.izin ?? 0, p.sakit ?? 0, p.kemalangan ?? 0, p.cuti ?? 0, p.tanpaKeterangan ?? p.tidakHadir,
               p.tanpaPulang, p.susulan]),

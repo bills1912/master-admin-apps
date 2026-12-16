@@ -341,6 +341,14 @@ r.get('/:id/rekap', h(async (req, res) => {
   const bulan = String(req.query.bulan ?? '');
   res.json(await ke(a, 'GET', `/api/master/rekap${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
 }));
+/** Ekspor laporan presensi lengkap (per petugas per tanggal) untuk dijadikan Excel di peramban. */
+r.get('/:id/rekap/ekspor', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
+  const q = z.object({ mulai: z.string().regex(reTanggal), sampai: z.string().regex(reTanggal),
+    pengguna: z.string().regex(/^(\d+(,\d+)*)?$/).optional() }).parse(req.query);
+  const qs = new URLSearchParams({ mulai: q.mulai, sampai: q.sampai, ...(q.pengguna ? { pengguna: q.pengguna } : {}) });
+  res.json(await ke(a, 'GET', `/api/master/ekspor?${qs}`));
+}));
 r.get('/:id/rekap/harian', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
   const t = String(req.query.tanggal ?? '');
