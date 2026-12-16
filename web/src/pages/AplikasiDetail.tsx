@@ -107,7 +107,7 @@ export function DetailAplikasi() {
           {tabs.map((k) => (
             <button key={k} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }} className="relative flex items-center gap-1.5 rounded-xl px-3.5 py-2 whitespace-nowrap">
               {tab === k && <motion.span layoutId="tab-aplikasi" className="absolute inset-0 rounded-xl bg-hutan" transition={{ type: 'spring', stiffness: 450, damping: 34 }} />}
-              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{k === 'pengguna' && a.info?.jenis === 'desktop' ? 'Laptop terpasang' : k === 'masuk' && a.info?.jenis === 'desktop' ? 'Login KipApp' : TAB_INFO[k].label}</span>
+              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{k === 'pengguna' && a.info?.istilah?.pengguna ? a.info.istilah.pengguna : k === 'pengguna' && a.info?.jenis === 'desktop' ? 'Laptop terpasang' : k === 'masuk' && a.info?.jenis === 'desktop' ? 'Login KipApp' : TAB_INFO[k].label}</span>
             </button>
           ))}
         </div>
@@ -618,8 +618,8 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                 <span className={cx('grid size-9 shrink-0 place-items-center rounded-full font-bold text-white', u.undangan ? 'bg-tinta-2/40' : u.aktif ? 'bg-kuningan' : 'bg-tinta-2/50')}>{u.nama.slice(0, 1).toUpperCase()}</span>
                 <div className="min-w-0 flex-1 basis-40">
                   <div className="flex flex-wrap items-center gap-1.5"><span className="font-semibold">{u.nama}</span>
-                    {u.undangan ? <Lencana>Undangan · {namaPeran(u.peran)}</Lencana> : u.menunggu ? <Lencana warna="emas">Menunggu</Lencana> : !u.aktif ? <Lencana warna="merah">{tanpaAkun ? 'Pengiriman dijeda' : 'Nonaktif'}</Lencana> : u.terkunci ? <Lencana warna="emas">Terkunci</Lencana> : null}</div>
-                  <div className="truncate text-xs text-tinta-2">{u.username}{u.loginTerakhir ? ` · ${tanpaAkun ? 'lapor terakhir' : 'masuk'} ${tanggal(u.loginTerakhir, true)}` : ''}{u.keterangan ? ` · ${u.keterangan}` : ''}</div>
+                    {u.undangan ? <Lencana>Undangan · {namaPeran(u.peran)}</Lencana> : u.menunggu ? <Lencana warna="emas">Menunggu</Lencana> : !u.aktif ? <Lencana warna="merah">{tanpaAkun ? (a.info?.istilah?.nonaktif ?? 'Pengiriman dijeda') : 'Nonaktif'}</Lencana> : u.terkunci ? <Lencana warna="emas">Terkunci</Lencana> : null}</div>
+                  <div className="truncate text-xs text-tinta-2">{u.username}{u.loginTerakhir ? ` · ${tanpaAkun ? (a.info?.istilah?.terakhir ?? 'lapor terakhir') : 'masuk'} ${tanggal(u.loginTerakhir, true)}` : ''}{u.keterangan ? ` · ${u.keterangan}` : ''}</div>
                 </div>
                 {!u.undangan && !tanpaAkun && peran.length > 1 && <Pilih kecil className="w-full sm:w-[140px]" nilai={u.peran} ubah={(v) => ubah(u, { peran: v })} ariaLabel={`Peran ${u.nama}`} lebarMenu={260}
                   opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
@@ -640,7 +640,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                   {sso && u.aktif && <TombolBuka kecil a={a} satkerId={satker?.id ?? null} penggunaId={u.id}>Masuk sebagai</TombolBuka>}
                   {u.terkunci && <Tombol kecil varian="hantu" ikon={<Unlock className="size-3.5" />} onClick={() => ubah(u, { bukaKunci: true })}>Buka kunci</Tombol>}
                   {!tanpaAkun && <Tombol kecil varian="hantu" ikon={<KeyRound className="size-3.5" />} onClick={() => ubah(u, { resetPassword: true }, `Atur ulang password ${u.nama}? Password sementara baru dibuat dan semua sesinya diakhiri.`)}>Reset password</Tombol>}
-                  {tanpaAkun ? <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, u.aktif ? `Jeda pengiriman KipApp di laptop ${u.nama}? Agen tetap membuat draf, tetapi tidak mengirim apa pun sampai dilanjutkan.` : undefined)}>{u.aktif ? 'Jeda pengiriman' : 'Lanjutkan pengiriman'}</Tombol>
+                  {tanpaAkun ? <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, u.aktif ? (a.info?.istilah?.konfirmasiNonaktif ?? `Jeda pengiriman KipApp di laptop ${u.nama}? Agen tetap membuat draf, tetapi tidak mengirim apa pun sampai dilanjutkan.`) : undefined)}>{u.aktif ? (a.info?.istilah?.aksiNonaktif ?? 'Jeda pengiriman') : (a.info?.istilah?.aksiAktif ?? 'Lanjutkan pengiriman')}</Tombol>
                   : u.menunggu ? <Tombol kecil varian="hantu" ikon={<CheckCircle2 className="size-3.5" />} onClick={() => ubah(u, { aktif: true })}>Setujui</Tombol>
                     : <Tombol kecil varian="hantu" onClick={() => ubah(u, { aktif: !u.aktif }, `${u.aktif ? 'Nonaktifkan' : 'Aktifkan'} akun ${u.nama}?`)}>{u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</Tombol>}
                   {punya(a, 'hapus-pengguna') && <Tombol kecil varian="hantu" ikon={<Trash2 className="size-3.5" />} className="text-bata hover:bg-bata-muda hover:text-bata" onClick={() => setHapus(u)}>Hapus</Tombol>}
@@ -723,17 +723,17 @@ function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; s
     } catch (e) { beri((e as Error).message, 'galat'); } finally { setMemuat(false); }
   };
   return (
-    <Jendela buka={!!u} tutup={tutup} judul={a.info?.jenis === 'desktop' ? 'Hapus data instalasi?' : 'Hapus akun permanen?'} lebar="max-w-md"
+    <Jendela buka={!!u} tutup={tutup} judul={a.info?.istilah?.hapus ? `${a.info.istilah.hapus}?` : a.info?.jenis === 'desktop' ? 'Hapus data instalasi?' : 'Hapus akun permanen?'} lebar="max-w-md"
       kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol>
-        <Tombol varian="bahaya" ikon={<Trash2 className="size-4" />} memuat={memuat} disabled={!cocok} onClick={kirim}>Hapus akun</Tombol></>}>
+        <Tombol varian="bahaya" ikon={<Trash2 className="size-4" />} memuat={memuat} disabled={!cocok} onClick={kirim}>{a.info?.istilah?.hapus ?? 'Hapus akun'}</Tombol></>}>
       {u && (
         <div className="space-y-4 text-sm">
           <div className="flex items-start gap-3 rounded-2xl bg-bata-muda p-3 text-bata">
             <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-            <p>{a.info?.jenis === 'desktop' ? 'Data instalasi' : 'Akun'} <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
-              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.jenis === 'desktop' ? ' Riwayat lapornya ikut terhapus. Aplikasi di laptop tetap terpasang dan akan muncul lagi saat melapor berikutnya; pakai Jeda pengiriman untuk menghentikannya.' : a.info?.aplikasi === 'presensi-outsourcing' ? ' Seluruh riwayat presensi, laporan, dan fotonya ikut terhapus.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
+            <p>{a.info?.istilah?.pengguna ?? (a.info?.jenis === 'desktop' ? 'Data instalasi' : 'Akun')} <b>{u.nama}</b> ({u.username}){satker ? ` di ${satker.nama}` : ''} di {a.nama} akan dihapus dan tidak bisa dikembalikan. Semua sesinya langsung berakhir.
+              {a.info?.aplikasi === 'linkku' ? ' Halaman, tautan, dan statistiknya ikut terhapus.' : a.info?.aplikasi === 'english-days' ? ' Seluruh catatan latihan, kamus, dan sesi hariannya ikut terhapus; tokennya tidak bisa dipakai lagi.' : a.info?.aplikasi === 'ibt-sim' ? ' Statistik perangkat ini di server terhapus (riwayat di browsernya tetap ada); perangkat muncul lagi saat aplikasi dibuka. Pakai Blokir perangkat untuk menghentikannya.' : a.info?.jenis === 'desktop' ? ' Riwayat lapornya ikut terhapus. Aplikasi di laptop tetap terpasang dan akan muncul lagi saat melapor berikutnya; pakai Jeda pengiriman untuk menghentikannya.' : a.info?.aplikasi === 'presensi-outsourcing' ? ' Seluruh riwayat presensi, laporan, dan fotonya ikut terhapus.' : a.info?.jenis === 'seluler' ? ' Riwayat percakapannya ikut terhapus.' : ' Data kerja yang pernah dibuatnya tetap ada.'}</p>
           </div>
-          <p className="text-tinta-2">Jika hanya ingin menghentikan akses sementara, pakai <b>Nonaktifkan</b>.</p>
+          <p className="text-tinta-2">Jika hanya ingin menghentikan akses sementara, pakai <b>{a.info?.caraBuatPengguna === 'tidak' ? (a.info?.istilah?.aksiNonaktif ?? 'Jeda pengiriman') : 'Nonaktifkan'}</b>.</p>
           <Isian label={`Ketik ${label} "${u.username}" untuk konfirmasi`} value={ketik} onChange={(e) => setKetik(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') kirim(); }} autoFocus autoComplete="off" spellCheck={false} />
         </div>
@@ -836,10 +836,10 @@ function TabFitur({ a }: { a: Aplikasi }) {
   const grup = [...new Set(daftar.map((f) => f.grup || 'Umum'))];
   const nonaktif = d.fitur.filter((f) => !f.aktif).length, khusus = d.fitur.filter((f) => f.pengecualian.length).length;
   const fiturAtur = d.fitur.find((f) => f.kode === atur) ?? null;
-  const satuan = a.info?.jenis === 'desktop' ? 'laptop' : 'pengguna';
+  const satuan = a.info?.istilah?.jamak ?? (a.info?.jenis === 'desktop' ? 'laptop' : 'pengguna');
   const urutan = [d.cakupan.includes('pengguna') && satuan, d.cakupan.includes('satker') && d.cakupan.includes('peran') && 'satker + peran',
     d.cakupan.includes('satker') && 'satker', d.cakupan.includes('peran') && 'peran'].filter(Boolean) as string[];
-  const cakupanTeks = [d.cakupan.includes('satker') && 'satker', d.cakupan.includes('peran') && 'peran', d.cakupan.includes('pengguna') && (a.info?.jenis === 'desktop' ? 'laptop' : 'pengguna')].filter(Boolean).join(', ');
+  const cakupanTeks = [d.cakupan.includes('satker') && 'satker', d.cakupan.includes('peran') && 'peran', d.cakupan.includes('pengguna') && satuan].filter(Boolean).join(', ');
   return (
     <div className="space-y-5">
       <Kartu className="p-5 sm:p-6">
@@ -894,6 +894,7 @@ function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
 }) {
   const pakaiS = d.cakupan.includes('satker'), pakaiP = d.cakupan.includes('peran'), pakaiU = d.cakupan.includes('pengguna');
   const desktop = a.info?.jenis === 'desktop';
+  const satuanU = a.info?.istilah?.pengguna ?? (desktop ? 'Laptop' : 'Pengguna');
   const [aktif, setAktif] = useState(true);
   const [daftar, setDaftar] = useState<PengecualianFitur[]>([]);
   const [baru, setBaru] = useState<{ satkerId: number; peran: string; penggunaId: string; aktif: boolean }>({ satkerId: 0, peran: '', penggunaId: '', aktif: false });
@@ -907,7 +908,7 @@ function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
   const pengguna = useQuery({ queryKey: ['pengguna-fitur', a.id, sumberU], enabled: !!f && pakaiU && !!sumberU, queryFn: () => api<PenggunaApp[]>(sumberU!) });
   const namaSatker = (id?: number | null) => (id ? satker.data?.find((s) => s.id === id)?.nama ?? `Satker #${id}` : null);
   const namaPeran = (k?: string | null) => (k ? d.peran.find((p) => p.kode === k)?.nama ?? k : null);
-  const uraian = (p: PengecualianFitur) => [namaSatker(p.satkerId), namaPeran(p.peran), p.penggunaId != null ? (p.label || `${desktop ? 'Laptop' : 'Pengguna'} #${p.penggunaId}`) : null].filter(Boolean).join(' · ');
+  const uraian = (p: PengecualianFitur) => [namaSatker(p.satkerId), namaPeran(p.peran), p.penggunaId != null ? (p.label || `${satuanU} #${p.penggunaId}`) : null].filter(Boolean).join(' · ');
   const opsiU = (pengguna.data ?? []).filter((u) => !u.undangan && (!baru.peran || u.peran === baru.peran));
   const kunciP = (p: PengecualianFitur) => `${p.satkerId ?? ''}|${p.peran ?? ''}|${p.penggunaId ?? ''}`;
   const kosongBaru = !baru.satkerId && !baru.peran && !baru.penggunaId;
@@ -955,16 +956,16 @@ function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
                 opsi={[{ nilai: 0, label: 'Semua satker' }, ...(satker.data ?? []).map((s) => ({ nilai: s.id, label: s.nama, teks: s.nama, keterangan: s.kode }))]} />}
               {pakaiP && d.peran.length > 1 && <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru((b) => ({ ...b, peran: v, penggunaId: '' }))}
                 opsi={[{ nilai: '', label: 'Semua peran' }, ...d.peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))]} />}
-              {pakaiU && <Pilih label={desktop ? 'Laptop / pegawai (opsional)' : 'Pengguna (opsional)'} nilai={baru.penggunaId} disabled={!sumberU}
+              {pakaiU && <Pilih label={desktop ? 'Laptop / pegawai (opsional)' : `${satuanU} (opsional)`} nilai={baru.penggunaId} disabled={!sumberU}
                 placeholder={!sumberU ? 'Pilih satker dulu' : pengguna.isLoading ? 'Memuat…' : 'Semua pengguna'}
                 ubah={(v) => setBaru((b) => ({ ...b, penggunaId: v }))}
-                opsi={[{ nilai: '', label: desktop ? 'Semua laptop' : 'Semua pengguna' }, ...opsiU.map((u) => ({ nilai: String(u.id), label: u.nama, teks: `${u.nama} ${u.username}`, keterangan: [u.username, namaPeran(u.peran)].filter(Boolean).join(' · ') }))]} />}
+                opsi={[{ nilai: '', label: desktop ? 'Semua laptop' : `Semua ${satuanU.toLowerCase()}` }, ...opsiU.map((u) => ({ nilai: String(u.id), label: u.nama, teks: `${u.nama} ${u.username}`, keterangan: [u.username, namaPeran(u.peran)].filter(Boolean).join(' · ') }))]} />}
               <div className="flex items-end justify-between gap-3 sm:col-span-2">
                 <label className="flex items-center gap-3 text-sm font-semibold"><Sakelar nilai={baru.aktif} ubah={(v) => setBaru((b) => ({ ...b, aktif: v }))} ariaLabel="Status khusus" />{baru.aktif ? 'Aktifkan untuk mereka' : 'Nonaktifkan untuk mereka'}</label>
                 <Tombol kecil ikon={<Plus className="size-4" />} disabled={kosongBaru} onClick={tambah}>Tambah</Tombol>
               </div>
             </div>
-            {kosongBaru && <p className="mt-2 text-xs text-tinta-2">Pilih setidaknya satu: {[pakaiS && 'satker', pakaiP && d.peran.length > 1 && 'peran', pakaiU && (desktop ? 'laptop' : 'pengguna')].filter(Boolean).join(', ')}.</p>}
+            {kosongBaru && <p className="mt-2 text-xs text-tinta-2">Pilih setidaknya satu: {[pakaiS && 'satker', pakaiP && d.peran.length > 1 && 'peran', pakaiU && satuanU.toLowerCase()].filter(Boolean).join(', ')}.</p>}
           </div>
         </div>
       )}

@@ -64,6 +64,8 @@ export interface InfoApp {
   /** isian identitas akun saat membuat pengguna (bawaan: username) */
   isianAkun?: { label: string; bantuan?: string; jenis?: 'email' | 'teks' };
   logo?: string;
+  /** istilah khusus aplikasi tanpa akun biasa (mis. "Perangkat" di iBT Simulator, "Akun" token di English Days) */
+  istilah?: { pengguna?: string; jamak?: string; nonaktif?: string; aksiNonaktif?: string; aksiAktif?: string; terakhir?: string; konfirmasiNonaktif?: string; hapus?: string };
 }
 export interface Aplikasi {
   id: number; nama: string; url: string; sidik: string; warna: string; urutan: number; aktif: boolean;
