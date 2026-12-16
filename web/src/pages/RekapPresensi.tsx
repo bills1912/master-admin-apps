@@ -90,7 +90,8 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
     },
     onError: (e: Error) => beri(e.message, 'galat'),
   });
-  const salah = !tgl || !jd || (jp !== '' && jp <= jd);
+  const salah = !tgl || !jd || (jp !== '' && jp === jd);
+  const besok = jp !== '' && jp < jd; // shift malam: pulang keesokan harinya
   return (
     <>
       <Tombol kecil varian="kedua" ikon={<Clock className="size-4" />}
@@ -105,7 +106,9 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
           <PilihJam label="Jam pulang" nilai={jp} ubah={setJp} bolehKosong placeholder="Belum pulang" />
         </div>
         <p className="mt-2 text-xs text-tinta-2">Kosongkan jam pulang bila petugas belum pulang. Presensi yang sudah ada ikut diubah; foto & laporannya tetap. Tercatat dengan label “Jam diatur Master Admin”.</p>
-        {jp !== '' && jp <= jd && <p className="mt-1 text-xs text-bata">Jam pulang harus setelah jam datang.</p>}
+        {jp !== '' && jp === jd && <p className="mt-1 text-xs text-bata">Jam pulang tidak boleh sama dengan jam datang.</p>}
+        {besok && <p className="mt-1 text-xs font-semibold text-hutan">Shift malam: pulang keesokan harinya pukul {jp.replace(':', '.')}.</p>}
+        <p className="mt-1 text-xs text-tinta-2">Server menolak jam yang bentrok dengan shift petugas itu sendiri atau dengan penjaga lain (serah terima ≤ 30 menit diperbolehkan).</p>
         <div className="mt-4 flex justify-end gap-2">
           <Tombol varian="kedua" onClick={() => setBuka(false)}>Batal</Tombol>
           <Tombol disabled={salah} memuat={m.isPending} onClick={() => m.mutate()}>Simpan</Tombol>
