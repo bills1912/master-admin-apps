@@ -15,7 +15,7 @@ interface Baris {
   jarakDatang: number | null; akurasiDatang: number | null; latPulang: number | null; lngPulang: number | null; jarakPulang: number | null;
   kegiatan: string; jumlahPulang: number; sumber: string; fotoGaleri: string; keterangan: string;
   presensiId: number | null; foto: { datang?: boolean; pulang?: boolean; susulan?: boolean }; tidakHadirId: number | null; fotoBukti: boolean;
-  manualId: number | null; buktiTipe: 'gambar' | 'pdf' | null;
+  manualId: number | null; buktiTipe: 'gambar' | 'pdf' | null; lokasiJadwal?: boolean;
 }
 interface Ringkas { nama: string; username: string; jabatan: string; hadir: number; tanpaPulang: number; tidakHadir: number; tanpaKeterangan: number; jamKerja: number }
 interface Hasil { mulai: string; sampai: string; dibuat: string; kantor: { nama: string; lat: number; lng: number; radius: number }; baris: Baris[]; ringkasan: Ringkas[] }
@@ -94,10 +94,10 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
     });
     row.height = 32;
   };
-  const peta = (lat: number | null, lng: number | null) => (lat != null && lng != null
-    ? { text: `${lat.toFixed(6)}, ${lng.toFixed(6)}`, hyperlink: `https://www.google.com/maps?q=${lat},${lng}` } : '');
+  const peta = (lat: number | null, lng: number | null, jadwal = false) => (lat != null && lng != null
+    ? { text: `${lat.toFixed(6)}, ${lng.toFixed(6)}${jadwal ? ' (titik kantor)' : ''}`, hyperlink: `https://www.google.com/maps?q=${lat},${lng}` } : '');
 
-  const peta2 = (lat: number | null, lng: number | null) => peta(lat, lng);
+  const peta2 = (lat: number | null, lng: number | null, jadwal = false) => peta(lat, lng, jadwal);
   if (opsi.foto) {
     await lembarBulananBergambar(wb, d, namaApp, opsi, { kepala, gayaJudulKolom, peta: peta2, periode });
   }
@@ -119,7 +119,7 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   gayaJudulKolom(ws.getRow(4));
   for (const b of d.baris) {
     const r = ws.addRow([b.nama, b.username, b.jabatan, pendek(b.tanggal), b.hari, b.tanggalMerah, b.status, b.jamDatang, b.jamPulang,
-      b.durasiJam ?? '', peta(b.latDatang, b.lngDatang), b.jarakDatang ?? '', b.akurasiDatang ?? '', peta(b.latPulang, b.lngPulang),
+      b.durasiJam ?? '', peta(b.latDatang, b.lngDatang, b.lokasiJadwal), b.jarakDatang ?? '', b.akurasiDatang ?? '', peta(b.latPulang, b.lngPulang, b.lokasiJadwal),
       b.jarakPulang ?? '', b.kegiatan, b.jumlahPulang || '', b.sumber, b.fotoGaleri, b.keterangan]);
     r.alignment = { vertical: 'top', wrapText: true };
     const w = WARNA_STATUS.find(([re]) => re.test(b.status))?.[1];
@@ -144,11 +144,11 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   const ket: [string, string][] = [
     ['Titik kantor', `${d.kantor.lat}, ${d.kantor.lng} (radius ${d.kantor.radius} m)`],
     ['Jam pulang "(dd/mm)"', 'Pulang pada tanggal berikutnya, mis. shift malam 19.00 – 07.00.'],
-    ['Titik lokasi', 'Koordinat GPS saat presensi direkam lewat aplikasi; klik untuk membuka Google Maps. Kosong bila presensi tidak direkam lewat aplikasi.'],
+    ['Titik lokasi', 'Koordinat GPS saat presensi direkam lewat aplikasi; klik untuk membuka Google Maps. Bertanda "(titik kantor)" = titik kantor yang diisikan untuk presensi dari jadwal, bukan hasil GPS.'],
     ['Sumber: Aplikasi', 'Direkam petugas lewat aplikasi pada hari itu (dengan foto & lokasi).'],
     ['Sumber: Rekam susulan', 'Direkam petugas lewat aplikasi untuk tanggal yang sudah lewat (dengan foto & lokasi saat merekam).'],
     ['Sumber: Absensi manual', 'Diajukan petugas dengan bukti dukung, lalu disetujui pengawas / Master Admin.'],
-    ['Sumber: Jadwal', 'Dibuat Master Admin dari jadwal kerja (tanpa foto & lokasi).'],
+    ['Sumber: Jadwal', 'Dibuat Master Admin dari jadwal kerja: tanpa foto, lokasi diisi titik kantor.'],
     ['Sumber: Diatur Master Admin', 'Jam datang/pulang diatur langsung oleh Master Admin.'],
     ['Tanpa presensi', 'Tidak ada presensi maupun keterangan pada tanggal itu (termasuk hari libur jadwal).'],
   ];
@@ -245,7 +245,7 @@ export function TombolEksporPresensi({ a, className }: { a: Aplikasi; className?
 type Alat = {
   kepala: (ws: import('exceljs').Worksheet, judul: string, lebar: number) => void;
   gayaJudulKolom: (row: import('exceljs').Row) => void;
-  peta: (lat: number | null, lng: number | null) => string | { text: string; hyperlink: string };
+  peta: (lat: number | null, lng: number | null, jadwal?: boolean) => string | { text: string; hyperlink: string };
   periode: string;
 };
 
@@ -299,7 +299,7 @@ async function lembarBulananBergambar(wb: import('exceljs').Workbook, d: Hasil, 
       const b = d.baris[i];
       const bukti = b.buktiTipe === 'pdf' ? 'PDF — lihat di Master Admin' : '';
       const r = ws.addRow([++no, b.nama, pendek(b.tanggal), b.hari, b.status, b.jamDatang, '', b.jamPulang, '', b.durasiJam ?? '',
-        alat.peta(b.latDatang, b.lngDatang), alat.peta(b.latPulang, b.lngPulang), b.kegiatan, b.sumber,
+        alat.peta(b.latDatang, b.lngDatang, b.lokasiJadwal), alat.peta(b.latPulang, b.lngPulang, b.lokasiJadwal), b.kegiatan, b.sumber,
         [b.keterangan, b.tanggalMerah && `Tanggal merah: ${b.tanggalMerah}`, b.foto.susulan && !b.foto.datang && 'Foto datang = foto rekam susulan'].filter(Boolean).join(' · '), bukti]);
       r.alignment = { vertical: 'middle', wrapText: true };
       const w = WARNA_STATUS.find(([re]) => re.test(b.status))?.[1];
