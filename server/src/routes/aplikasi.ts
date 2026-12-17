@@ -212,10 +212,14 @@ r.patch('/:id/pengguna/:uid', h(async (req, res) => {
     aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional(),
     // hanya untuk aplikasi yang mengumumkan fitur 'ubah-data-pengguna'
     username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,30}$/, 'Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.').optional(),
-    jabatan: z.string().trim().max(100).optional() }).strict().safeParse(req.body);
+    jabatan: z.string().trim().max(100).optional(),
+    // hanya untuk aplikasi yang mengumumkan fitur 'jenis-tugas' (Presensi Outsourcing: penjaga shift / kebersihan)
+    tugas: z.enum(['penjaga', 'kebersihan']).optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
   if ((p.data.username !== undefined || p.data.jabatan !== undefined) && !punya(a, 'ubah-data-pengguna'))
     return res.status(400).json({ pesan: 'Aplikasi ini belum mendukung ubah username/jabatan dari Master Admin.' });
+  if (p.data.tugas !== undefined && !punya(a, 'jenis-tugas'))
+    return res.status(400).json({ pesan: 'Aplikasi ini belum mendukung jenis tugas.' });
   if (a.info?.aplikasi === 'seemitra-lite' && !p.data.satkerId) return res.status(400).json({ pesan: 'Sertakan satker pengguna.' });
   // hanya Seemitra yang butuh satkerId (id pengguna bisa sama di satker lain)
   const body = a.info?.aplikasi === 'seemitra-lite' ? p.data : (({ satkerId: _s, ...x }) => x)(p.data);
@@ -285,8 +289,10 @@ r.get('/:id/pengguna', h(async (req, res) => {
 r.post('/:id/pengguna', h(async (req, res) => {
   const a = await ambil(req);
   if (multiSatker(a)) return res.status(400).json({ pesan: 'Aplikasi ini memakai satker.' });
-  const p = z.object({ username: z.string().trim().max(120).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/) }).strict().safeParse(req.body);
+  const p = z.object({ username: z.string().trim().max(120).default(''), nama: z.string().trim().min(2).max(100), peran: z.string().regex(/^[a-z]{3,20}$/),
+    tugas: z.enum(['penjaga', 'kebersihan']).optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
+  if (p.data.tugas !== undefined && !punya(a, 'jenis-tugas')) delete p.data.tugas;
   const hasil = await ke(a, 'POST', '/api/master/pengguna', p.data);
   await catat(req, 'tambah_pengguna', a.nama, { peran: p.data.peran, nama: p.data.nama });
   res.json(hasil);

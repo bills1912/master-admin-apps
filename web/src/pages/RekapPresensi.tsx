@@ -21,6 +21,7 @@ interface Presensi {
   menitTerlambat: number; jarakDatang: number | null; jarakPulang: number | null; fotoDatang: boolean; fotoPulang: boolean; fotoSusulan: boolean;
   laporan: string | null; kegiatan?: string[]; jumlahPulang?: number; fotoGaleri?: string[]; susulan: boolean; susulanPada: string | null;
   manual?: { namaAlasan: string; disetujuiOleh: string | null } | null; diaturOleh?: string | null;
+  shift?: 'pagi' | 'malam' | null; pulangBesok?: boolean;
 }
 /** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
@@ -48,6 +49,8 @@ function unduhCsv(nama: string, baris: (string | number)[][]) {
 
 function LencanaPresensi({ p }: { p: Presensi }) {
   return <span className="flex flex-wrap gap-1">
+    {p.shift === 'malam' && <Lencana warna="ungu">Shift Malam{p.pulangBesok ? ' · pulang keesokan hari' : ''}</Lencana>}
+    {p.shift === 'pagi' && <Lencana warna="emas">Shift Pagi</Lencana>}
     {!p.jamPulang && <Lencana>Belum pulang</Lencana>}
     {p.susulan && <Lencana warna="ungu">Susulan</Lencana>}
     {(p.jumlahPulang ?? 0) > 1 && <Lencana warna="hijau">Pulang direkam {p.jumlahPulang}×</Lencana>}

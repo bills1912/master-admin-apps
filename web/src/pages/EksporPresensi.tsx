@@ -10,7 +10,7 @@ import { Jendela, Tombol, cx, useNotif } from '../components/ui';
 import { PilihTanggal } from '../components/Masukan';
 
 interface Baris {
-  nama: string; username: string; jabatan: string; tanggal: string; hari: string; tanggalMerah: string; status: string;
+  nama: string; username: string; jabatan: string; tugas?: string; shift?: string; tanggal: string; hari: string; tanggalMerah: string; status: string;
   jamDatang: string; jamPulang: string; durasiJam: number | null; latDatang: number | null; lngDatang: number | null;
   jarakDatang: number | null; akurasiDatang: number | null; latPulang: number | null; lngPulang: number | null; jarakPulang: number | null;
   kegiatan: string; jumlahPulang: number; sumber: string; fotoGaleri: string; keterangan: string;
@@ -107,7 +107,7 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' };
   const kol: { h: string; w: number }[] = [
     { h: 'Nama', w: 28 }, { h: 'Username', w: 12 }, { h: 'Jabatan', w: 18 }, { h: 'Tanggal', w: 11 }, { h: 'Hari', w: 8 },
-    { h: 'Tanggal merah', w: 18 }, { h: 'Status', w: 20 }, { h: 'Jam datang', w: 10 }, { h: 'Jam pulang', w: 13 }, { h: 'Durasi (jam)', w: 9 },
+    { h: 'Tanggal merah', w: 18 }, { h: 'Status', w: 20 }, { h: 'Shift', w: 11 }, { h: 'Jam datang', w: 10 }, { h: 'Jam pulang', w: 13 }, { h: 'Durasi (jam)', w: 9 },
     { h: 'Titik lokasi datang', w: 22 }, { h: 'Jarak datang (m)', w: 9 }, { h: 'Akurasi GPS (m)', w: 9 },
     { h: 'Titik lokasi pulang', w: 22 }, { h: 'Jarak pulang (m)', w: 9 }, { h: 'Laporan kegiatan harian', w: 46 },
     { h: 'Rekam pulang (kali)', w: 9 }, { h: 'Sumber data', w: 24 }, { h: 'Foto dari galeri', w: 10 }, { h: 'Keterangan', w: 36 },
@@ -118,15 +118,15 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   ws.getRow(4).values = kol.map((k) => k.h);
   gayaJudulKolom(ws.getRow(4));
   for (const b of d.baris) {
-    const r = ws.addRow([b.nama, b.username, b.jabatan, pendek(b.tanggal), b.hari, b.tanggalMerah, b.status, b.jamDatang, b.jamPulang,
+    const r = ws.addRow([b.nama, b.username, b.jabatan, pendek(b.tanggal), b.hari, b.tanggalMerah, b.status, b.shift ?? '', b.jamDatang, b.jamPulang,
       b.durasiJam ?? '', peta(b.latDatang, b.lngDatang, b.lokasiJadwal), b.jarakDatang ?? '', b.akurasiDatang ?? '', peta(b.latPulang, b.lngPulang, b.lokasiJadwal),
       b.jarakPulang ?? '', b.kegiatan, b.jumlahPulang || '', b.sumber, b.fotoGaleri, b.keterangan]);
     r.alignment = { vertical: 'top', wrapText: true };
     const w = WARNA_STATUS.find(([re]) => re.test(b.status))?.[1];
     if (w) r.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: w } };
     if (b.tanggalMerah || b.hari === 'Minggu') r.getCell(4).font = { color: { argb: 'FFC0392B' } };
-    for (const c of [11, 14]) if (r.getCell(c).value && typeof r.getCell(c).value === 'object') r.getCell(c).font = { color: { argb: 'FF2B6CB0' }, underline: true };
-    r.getCell(10).numFmt = '0.00';
+    for (const c of [12, 15]) if (r.getCell(c).value && typeof r.getCell(c).value === 'object') r.getCell(c).font = { color: { argb: 'FF2B6CB0' }, underline: true };
+    r.getCell(11).numFmt = '0.00';
   }
   ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + d.baris.length, column: kol.length } };
 
@@ -298,7 +298,7 @@ async function lembarBulananBergambar(wb: import('exceljs').Workbook, d: Hasil, 
     for (const i of idx) {
       const b = d.baris[i];
       const bukti = b.buktiTipe === 'pdf' ? 'PDF — lihat di Master Admin' : '';
-      const r = ws.addRow([++no, b.nama, pendek(b.tanggal), b.hari, b.status, b.jamDatang, '', b.jamPulang, '', b.durasiJam ?? '',
+      const r = ws.addRow([++no, b.nama, pendek(b.tanggal), b.hari, b.shift ? `${b.status}\n${b.shift}` : b.status, b.jamDatang, '', b.jamPulang, '', b.durasiJam ?? '',
         alat.peta(b.latDatang, b.lngDatang, b.lokasiJadwal), alat.peta(b.latPulang, b.lngPulang, b.lokasiJadwal), b.kegiatan, b.sumber,
         [b.keterangan, b.tanggalMerah && `Tanggal merah: ${b.tanggalMerah}`, b.foto.susulan && !b.foto.datang && 'Foto datang = foto rekam susulan'].filter(Boolean).join(' · '), bukti]);
       r.alignment = { vertical: 'middle', wrapText: true };

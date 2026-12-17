@@ -530,7 +530,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
   const q = useQuery({ queryKey: kunci, queryFn: () => api<PenggunaApp[]>(dasar) });
   const [form, setForm] = useState(false);
   const [cari, setCari] = useState('');
-  const [baru, setBaru] = useState({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin' });
+  const [baru, setBaru] = useState({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin', tugas: 'kebersihan' });
   const [rahasia, setRahasia] = useState<{ judul: string; nilai: string; ket: string } | null>(null);
   const viaUndangan = a.info?.caraBuatPengguna === 'undangan';
   // Aplikasi desktop (mis. KipApp Agent): "pengguna" = instalasi di laptop; tidak dibuat dari sini, tanpa password/peran
@@ -544,7 +544,7 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
       segar(); setForm(false);
       if (r.passwordSementara) setRahasia({ judul: 'Password sementara', nilai: r.passwordSementara, ket: `Berikan ke ${baru.nama} (${akun?.label?.toLowerCase() ?? 'username'} ${baru.username}) secara langsung.${akun?.jenis === 'email' ? '' : ' Wajib diganti saat login pertama.'}` });
       else if (r.tautanUndangan) setRahasia({ judul: 'Tautan undangan', nilai: r.tautanUndangan, ket: `Kirim tautan ini ke ${baru.nama}. Ia akan membuat kata sandinya sendiri. Berlaku ${r.berlakuJam ?? 72} jam.` });
-      setBaru({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin' });
+      setBaru({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin', tugas: 'kebersihan' });
     },
     onError: (e: Error) => beri(e.message, 'galat'),
   });
@@ -602,6 +602,8 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
                   bantuan={akun?.bantuan ?? (viaUndangan ? 'Kosongkan bila username dipilih sendiri saat mendaftar.' : 'Huruf kecil, angka, titik, strip. Berlaku untuk semua satker.')} />
               )}
               {peran.length > 1 && <Pilih label="Peran" nilai={baru.peran} ubah={(v) => setBaru({ ...baru, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
+              {punya(a, 'jenis-tugas') && baru.peran === 'outsourcing' && <Pilih label="Jenis tugas" nilai={baru.tugas} ubah={(v) => setBaru({ ...baru, tugas: v })} lebarMenu={300}
+                opsi={[{ nilai: 'penjaga', label: 'Penjaga', keterangan: 'Shift pagi / malam. Datang mulai 18.00 = shift malam, pulang keesokan pagi.' }, { nilai: 'kebersihan', label: 'Petugas kebersihan', keterangan: 'Jam kerja siang, tanpa shift.' }]} />}
               <div className="flex justify-end gap-2 pt-1">
                 <Tombol kecil varian="kedua" onClick={() => setForm(false)}>Batal</Tombol>
                 <Tombol kecil memuat={tambah.isPending} disabled={baru.nama.length < 2 || (!viaUndangan && baru.username.length < 3)} onClick={() => tambah.mutate()}>{viaUndangan ? 'Buat undangan' : 'Buat akun'}</Tombol>
@@ -664,9 +666,10 @@ function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; sa
   const peran = a.info?.peran ?? [];
   const lengkap = punya(a, 'ubah-data-pengguna');
   const labelAkun = a.info?.isianAkun?.label ?? 'Username';
-  const [d, setD] = useState({ nama: '', username: '', jabatan: '', peran: '' });
+  const adaTugas = punya(a, 'jenis-tugas');
+  const [d, setD] = useState({ nama: '', username: '', jabatan: '', peran: '', tugas: '' });
   const [memuat, setMemuat] = useState(false);
-  useEffect(() => { if (u) setD({ nama: u.nama, username: u.username, jabatan: u.jabatan ?? '', peran: u.peran }); }, [u]);
+  useEffect(() => { if (u) setD({ nama: u.nama, username: u.username, jabatan: u.jabatan ?? '', peran: u.peran, tugas: u.tugas ?? '' }); }, [u]);
   if (!u) return <Jendela buka={false} tutup={tutup} judul="">{null}</Jendela>;
   const un = d.username.trim().toLowerCase();
   const body: Record<string, unknown> = {};
@@ -674,6 +677,7 @@ function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; sa
   if (peran.length > 1 && d.peran !== u.peran) body.peran = d.peran;
   if (lengkap && un !== u.username) body.username = un;
   if (lengkap && u.jabatan !== undefined && d.jabatan.trim() !== (u.jabatan ?? '')) body.jabatan = d.jabatan.trim();
+  if (adaTugas && u.tugas && d.tugas && d.tugas !== u.tugas) body.tugas = d.tugas;
   const salah = d.nama.trim().length < 2 ? 'Nama minimal 2 karakter.'
     : lengkap && !/^[a-z0-9._]{3,30}$/.test(un) ? `${labelAkun} 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.` : null;
   const kosong = !Object.keys(body).length;
@@ -699,6 +703,8 @@ function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; sa
         {lengkap && u.jabatan !== undefined && (
           <Isian label="Jabatan / keterangan" value={d.jabatan} onChange={(e) => setD({ ...d, jabatan: e.target.value })} maxLength={100} placeholder="mis. Petugas Kebersihan" />
         )}
+        {adaTugas && u.tugas && <Pilih label="Jenis tugas" nilai={d.tugas} ubah={(v) => setD({ ...d, tugas: v })} lebarMenu={300}
+          opsi={[{ nilai: 'penjaga', label: 'Penjaga', keterangan: 'Shift pagi / malam. Datang mulai 18.00 = shift malam, pulang keesokan pagi.' }, { nilai: 'kebersihan', label: 'Petugas kebersihan', keterangan: 'Jam kerja siang, tanpa shift.' }]} />}
         {peran.length > 1 && <Pilih label="Peran" nilai={d.peran} ubah={(v) => setD({ ...d, peran: v })} opsi={peran.map((p) => ({ nilai: p.kode, label: p.nama, keterangan: p.keterangan }))} />}
         {salah && <p className="text-xs text-bata">{salah}</p>}
       </div>
