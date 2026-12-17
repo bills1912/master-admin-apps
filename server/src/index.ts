@@ -54,7 +54,6 @@ if (langsung) {
   if (config.isProd && !/^[0-9a-f]{64}$/i.test(config.kunciEnkripsi)) { console.error('KUNCI_ENKRIPSI belum diatur (64 karakter hex).'); process.exit(1); }
   await migrate();
   setInterval(() => { pool.query('DELETE FROM sesi WHERE kedaluwarsa < now()').catch(() => {}); }, 30 * 60_000).unref();
-  // info & versi aplikasi tersambung disegarkan otomatis setiap 5 menit (dan 15 detik setelah menyala)
   setTimeout(() => { void segarkanBasi(); }, 15_000).unref();
   setInterval(() => { void segarkanBasi(); }, 5 * 60_000).unref();
   buatApp().listen(config.port, () => console.log(`[master-admin] berjalan di port ${config.port}`));

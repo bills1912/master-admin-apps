@@ -1,7 +1,3 @@
-/**
- * Klien untuk memanggil API Master tiap aplikasi (protokol 1).
- * Setiap permintaan ditandatangani HMAC-SHA256: METHOD \n PATH?QUERY \n WAKTU \n NONCE \n sha256(BODY).
- */
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 
@@ -10,7 +6,6 @@ export class GalatAplikasi extends Error {
   constructor(pesan: string, status = 502) { super(pesan); this.status = status; }
 }
 
-/** Hanya alamat https publik yang boleh didaftarkan (mencegah SSRF ke jaringan internal). */
 export function periksaUrl(url: string): string {
   let u: URL;
   try { u = new URL(url.trim()); } catch { throw new GalatAplikasi('Alamat aplikasi tidak valid.', 400); }
@@ -53,7 +48,6 @@ export async function panggil<T = any>(alamat: string, rahasia: string, method: 
   return data as T;
 }
 
-/** GET bertanda yang mengembalikan berkas (mis. foto presensi), bukan JSON. Hanya gambar yang diterima; PDF bila `bolehPdf`. */
 export async function panggilBerkas(alamat: string, rahasia: string, jalur: string, bolehPdf = false): Promise<{ tipe: string; isi: Buffer }> {
   const waktu = Date.now();
   const nonce = crypto.randomBytes(18).toString('base64url');

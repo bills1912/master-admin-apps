@@ -10,12 +10,8 @@ import { Pilih, Sakelar } from '../components/Masukan';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 
-/**
- * Login sekali klik ke SATU akun nyata di aplikasi (tab baru).
- * Tanpa penggunaId, aplikasi memilih admin aktif pertama di satker itu.
- */
 export async function bukaAplikasi(id: number, satkerId: number | null, penggunaId: number | string | null = null) {
-  const tab = window.open('', '_blank'); // dibuka langsung saat klik agar tidak diblokir browser
+  const tab = window.open('', '_blank');
   try {
     const r = await api<{ url: string; akun?: { username: string; nama: string } | null }>(`/aplikasi/${id}/sso`, { body: { satkerId, penggunaId } });
     if (tab) { tab.opener = null; tab.location.href = r.url; } else window.location.href = r.url;
@@ -27,7 +23,6 @@ export { DetailAplikasi } from './AplikasiDetail';
 
 const WARNA = ['#22473a', '#b8862f', '#2f6150', '#6b4fa0', '#b4513a', '#2d5f8b', '#3a855a', '#1d2b24'];
 
-/* ===================== Daftar aplikasi ===================== */
 export function DaftarAplikasi() {
   const q = useQuery({ queryKey: ['aplikasi'], queryFn: () => api<Aplikasi[]>('/aplikasi') });
   const [tambah, setTambah] = useState(false);
@@ -93,7 +88,6 @@ export function PilihWarna({ nilai, ubah }: { nilai: string; ubah: (w: string) =
   );
 }
 
-/* ===================== Satker serentak ===================== */
 export function JendelaSatkerSerentak({ buka, tutup, aplikasi }: { buka: boolean; tutup: () => void; aplikasi: Aplikasi[] }) {
   const { beri } = useNotif();
   const qc = useQueryClient();
@@ -144,11 +138,10 @@ export function JendelaSatkerSerentak({ buka, tutup, aplikasi }: { buka: boolean
   );
 }
 
-/* ===================== Ubah / tambah satker ===================== */
 export function JendelaSatker({ a, satker, tutup }: { a: Aplikasi; satker: SatkerApp | 'baru' | null; tutup: () => void }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const baru = satker === 'baru';
-  const pakaiBps = Boolean(a.info?.kolomSatker?.kodeBps); // Auto POK: kode SAKTI + kode BPS
+  const pakaiBps = Boolean(a.info?.kolomSatker?.kodeBps);
   const [f, setF] = useState({ kode: '', kodeBps: '', nama: '' });
   useEffect(() => { if (satker) setF(baru ? { kode: '', kodeBps: '', nama: '' } : { kode: satker.kode, kodeBps: satker.kodeBps ?? '', nama: satker.nama }); }, [satker, baru]);
   const m = useMutation({

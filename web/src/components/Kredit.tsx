@@ -1,13 +1,8 @@
-/**
- * KREDIT PEMBUAT — tampil di bagian bawah setiap halaman (termasuk halaman masuk).
- * Sesuai LICENSE, keterangan ini tidak boleh dihapus atau disembunyikan.
- */
 import { cx } from './ui';
 import { ChipVersi } from './ChipVersi';
 
 export const PEMBUAT = { nama: 'Bill Van Ricardo Zalukhu', github: 'bills1912', tahun: 2026 };
 
-/** Logo GitHub (Invertocat) */
 function LogoGithub({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className={className} fill="currentColor">
@@ -16,7 +11,6 @@ function LogoGithub({ className }: { className?: string }) {
   );
 }
 
-/** gelap = untuk halaman berlatar hijau (masuk, ganti password) */
 export function Kredit({ className, gelap }: { className?: string; gelap?: boolean }) {
   const { nama, github, tahun } = PEMBUAT;
   const tahunIni = new Date().getFullYear();

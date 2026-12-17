@@ -1,29 +1,25 @@
 @import 'tailwindcss';
 
-/*
- * WARNA & HURUF APLIKASI
- * Ubah nilai di bawah ini untuk mengganti tema seluruh aplikasi.
- */
 @theme {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Fraunces Variable', Georgia, serif;
 
-  --color-kertas: #f5f1e8;   /* latar */
-  --color-kertas-2: #ece5d6; /* latar sekunder */
-  --color-kartu: #fffdf8;    /* kartu */
-  --color-garis: #e0d7c5;    /* garis */
-  --color-tinta: #1d2b24;    /* teks utama */
-  --color-tinta-2: #5b665f;  /* teks sekunder */
-  --color-hutan: #22473a;    /* warna utama */
+  --color-kertas: #f5f1e8;
+  --color-kertas-2: #ece5d6;
+  --color-kartu: #fffdf8;
+  --color-garis: #e0d7c5;
+  --color-tinta: #1d2b24;
+  --color-tinta-2: #5b665f;
+  --color-hutan: #22473a;
   --color-hutan-2: #2f6150;
   --color-hutan-muda: #dce9e1;
-  --color-kuningan: #b8862f; /* aksen */
+  --color-kuningan: #b8862f;
   --color-kuningan-muda: #f6e9cc;
-  --color-bata: #b4513a;     /* berkurang / bahaya */
+  --color-bata: #b4513a;
   --color-bata-muda: #f8e1da;
-  --color-daun: #3a855a;     /* bertambah / berhasil */
+  --color-daun: #3a855a;
   --color-daun-muda: #dcf0e2;
-  --color-ungu: #6b4fa0;     /* blokir */
+  --color-ungu: #6b4fa0;
   --color-ungu-muda: #ebe3f6;
 
   --animate-masuk: masuk 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -53,8 +49,6 @@
 
 html { -webkit-font-smoothing: antialiased; overflow-x: clip; }
 
-/* Responsif: isi grid tidak boleh melebarkan kolom (nama aplikasi/URL panjang tetap terpotong
-   atau terbungkus, bukan membuat halaman lebih lebar dari layar). */
 .grid > * { min-width: 0; }
 h1, h2, h3, h4 { overflow-wrap: anywhere; }
 body {
@@ -63,7 +57,6 @@ body {
 }
 .angka { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
-/* Tekstur kertas halus */
 .tekstur {
   background-image:
     radial-gradient(circle at 1px 1px, rgb(29 43 36 / 0.045) 1px, transparent 0);
@@ -75,7 +68,6 @@ body {
 *:focus-visible { outline: 2px solid var(--color-kuningan); outline-offset: 2px; border-radius: 6px; }
 input:focus-visible, textarea:focus-visible { outline: none; }
 
-/* Scrollbar lembut */
 * { scrollbar-width: thin; scrollbar-color: var(--color-garis) transparent; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -87,9 +79,6 @@ input:focus-visible, textarea:focus-visible { outline: none; }
   body { background: white; }
 }
 
-/* Wadah yang digulir menyamping (tabel, tab, kode) tidak boleh ikut "menangkap" gulir vertikal.
-   Tanpa ini, selisih 1px tinggi isi membuat roda mouse/geser jari di atas tabel tidak menggulir halaman. */
 .overflow-x-auto { overflow-y: hidden; }
 
-/* Daftar aplikasi di menu samping (latar gelap): batang gulir tipis yang terang */
 .gulir-menu { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-kertas) 25%, transparent) transparent; }

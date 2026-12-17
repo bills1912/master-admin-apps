@@ -7,10 +7,6 @@ import { Tombol, cx } from '../components/ui';
 import { Logo } from '../components/Logo';
 import { Kredit } from '../components/Kredit';
 
-/* ------------------------------------------------------------------ */
-/* Latar: garis kontur topografi — tergambar pelan sekali saat dibuka, */
-/* lalu diam. Tenang, tidak berputar, tidak berkedip.                  */
-/* ------------------------------------------------------------------ */
 function konturPath(cx: number, cy: number, r: number, seed: number) {
   const n = 72; const pts: string[] = [];
   for (let i = 0; i <= n; i++) {
@@ -25,7 +21,6 @@ const KONTUR = [
   ...Array.from({ length: 7 }, (_, i) => ({ d: konturPath(180, 860, 60 + i * 62, 2.1 + i * 0.3), i })),
 ];
 
-/** Latar hijau dengan garis kontur dan butiran halus */
 export function LatarJaringan() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -46,9 +41,6 @@ export function LatarJaringan() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Panel kiri: judul editorial + tumpukan kartu pratinjau aplikasi.    */
-/* ------------------------------------------------------------------ */
 const APLIKASI = [
   { nama: 'Auto POK', ket: 'Anggaran & revisi', satker: 3 },
   { nama: 'Seemitra Lite', ket: 'Administrasi mitra', satker: 5 },
@@ -112,7 +104,6 @@ function PanelSambutan() {
   );
 }
 
-/* ------------------------------------------------------------------ */
 declare global { interface Window { turnstile?: any } }
 type Captcha = { mode: 'gambar'; id: string; svg: string } | { mode: 'turnstile'; siteKey: string };
 
@@ -167,9 +158,8 @@ export default function Masuk() {
       if (tsWidget.current && window.turnstile) window.turnstile.reset(tsWidget.current);
     } finally { setProses(false); }
   };
-  // "Percayai perangkat ini": bawaannya tercentang, pilihan terakhir diingat di peramban ini
   const [ingat, setIngat] = useState(() => { try { return localStorage.getItem('ma-ingat-perangkat') !== '0'; } catch { return true; } });
-  const ubahIngat = (v: boolean) => { setIngat(v); try { localStorage.setItem('ma-ingat-perangkat', v ? '1' : '0'); } catch { /* abaikan */ } };
+  const ubahIngat = (v: boolean) => { setIngat(v); try { localStorage.setItem('ma-ingat-perangkat', v ? '1' : '0'); } catch {  } };
   const kirim2fa = async (k = kode) => {
     if (k.length !== 6) return;
     setProses(true); setGalat('');
@@ -273,7 +263,6 @@ export default function Masuk() {
   );
 }
 
-/** Enam kotak kode verifikasi (bisa ditempel sekaligus) */
 export function KotakKode({ nilai, ubah, disabled }: { nilai: string; ubah: (v: string) => void; disabled?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);

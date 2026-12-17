@@ -1,8 +1,3 @@
-/**
- * Tab "Absensi manual" untuk aplikasi Presensi Outsourcing (fitur 'absensi-manual').
- * Petugas yang tidak bisa presensi lewat aplikasi mengajukan jam datang/pulang + alasan + bukti (gambar/PDF);
- * di sini pengajuan disetujui (presensi tercatat) atau ditolak (dengan alasan).
- */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';

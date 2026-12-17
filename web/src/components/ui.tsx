@@ -1,4 +1,3 @@
-/** Komponen tampilan dasar yang dipakai di seluruh aplikasi. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { useKunciGulir } from '../lib/kunciGulir';
@@ -8,7 +7,6 @@ import { bacaAngka, angkaDes, rupiah } from '../lib/format';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-// ---------- Tombol ----------
 type Varian = 'utama' | 'kedua' | 'hantu' | 'bahaya' | 'emas';
 const GAYA: Record<Varian, string> = {
   utama: 'bg-hutan text-kertas hover:bg-hutan-2 shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_6px_16px_-8px_rgb(34_71_58/0.7)]',
@@ -83,7 +81,6 @@ export function Kosong({ ikon, judul, teks, aksi }: { ikon: ReactNode; judul: st
   );
 }
 
-// ---------- Angka yang "berhitung" ----------
 export function Hitung({ nilai, format = rupiah, className }: { nilai: number; format?: (n: number) => string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const lalu = useRef(0);
@@ -96,7 +93,6 @@ export function Hitung({ nilai, format = rupiah, className }: { nilai: number; f
   return <span ref={ref} className={cx('angka', className)}>{format(0)}</span>;
 }
 
-// ---------- Input ----------
 export function Isian({ label, bantuan, className, sandi, ...p }: InputHTMLAttributes<HTMLInputElement> & { label?: string; bantuan?: ReactNode; sandi?: boolean }) {
   const [lihat, setLihat] = useState(false);
   return (
@@ -122,7 +118,6 @@ export function Isian({ label, bantuan, className, sandi, ...p }: InputHTMLAttri
   );
 }
 
-/** Isian angka dengan pemisah ribuan otomatis (1.234.567). */
 export function IsianAngka({ label, nilai, ubah, desimal, bantuan, className, autoFocus, disabled, awalan }:
   { label?: string; nilai: number | null; ubah: (n: number | null) => void; desimal?: boolean; bantuan?: ReactNode; className?: string; autoFocus?: boolean; disabled?: boolean; awalan?: string }) {
   const [teks, setTeks] = useState(nilai === null ? '' : desimal ? angkaDes(nilai) : rupiah(nilai));
@@ -151,7 +146,6 @@ export function IsianAngka({ label, nilai, ubah, desimal, bantuan, className, au
   );
 }
 
-// ---------- Jendela (modal) ----------
 export function Jendela({ buka, tutup, judul, children, lebar = 'max-w-lg', kaki }:
   { buka: boolean; tutup: () => void; judul?: ReactNode; children: ReactNode; lebar?: string; kaki?: ReactNode }) {
   useKunciGulir(buka);
@@ -160,7 +154,6 @@ export function Jendela({ buka, tutup, judul, children, lebar = 'max-w-lg', kaki
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') tutup(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [buka, tutup]);
-  // Dirender ke <body> (portal) agar tidak ikut tergeser/terpotong oleh panel samping yang punya transform
   return createPortal(
     <AnimatePresence>
       {buka && (
@@ -186,7 +179,6 @@ export function Jendela({ buka, tutup, judul, children, lebar = 'max-w-lg', kaki
   );
 }
 
-// ---------- Notifikasi & konfirmasi ----------
 type Notif = { id: number; jenis: 'ok' | 'galat' | 'info'; teks: string };
 type KonfirmasiOpsi = { judul: string; teks: ReactNode; ya?: string; bahaya?: boolean };
 const Ctx = createContext<{ beri: (t: string, j?: Notif['jenis']) => void; tanya: (o: KonfirmasiOpsi) => Promise<boolean> }>(null!);
@@ -228,5 +220,4 @@ export function PenyediaNotif({ children }: { children: ReactNode }) {
   );
 }
 
-/** Animasi masuk berurutan untuk daftar */
 export const urut = (i: number) => ({ initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, transition: { delay: Math.min(i, 12) * 0.04, type: 'spring' as const, stiffness: 300, damping: 28 } });

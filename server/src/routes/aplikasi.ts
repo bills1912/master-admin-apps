@@ -1,8 +1,3 @@
-/**
- * Daftar aplikasi yang dikendalikan Master Admin + jembatan ke API Master tiap aplikasi.
- * Rahasia sambungan disimpan terenkripsi dan TIDAK PERNAH dikirim ke browser.
- * Browser hanya bisa memanggil endpoint yang sudah ditentukan di sini (tidak ada jalur bebas → aman dari SSRF).
- */
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { one, q } from '../db.js';
@@ -12,7 +7,6 @@ import { GalatAplikasi, panggil, panggilBerkas, periksaUrl } from '../lib/klien.
 
 export const r = Router();
 const idP = z.coerce.number().int().positive();
-/** id pengguna di aplikasi: angka (Auto POK, Seemitra, Tempa) atau teks acak (Linkku) */
 const idPengguna = z.union([z.number().int().positive(), z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)]);
 
 interface BarisAplikasi { id: number; nama: string; url: string; rahasia: string; sidik: string; warna: string; urutan: number; aktif: boolean; info: any; status: string; pesan_status: string | null; dicek_pada: string | null }
@@ -31,16 +25,13 @@ async function ambil(req: Request): Promise<BarisAplikasi> {
 }
 const ke = (a: BarisAplikasi, method: 'GET' | 'POST' | 'PATCH', jalur: string, body?: unknown) =>
   panggil(a.url, dekripsi(a.rahasia), method, jalur, body === undefined && method !== 'GET' ? {} : body);
-/** Aplikasi mengumumkan fiturnya di /api/master/info. Aplikasi lama (tanpa daftar fitur) hanya punya satker/pengguna/riwayat. */
 const punya = (a: BarisAplikasi, f: string) => (Array.isArray(a.info?.fitur) ? a.info.fitur.includes(f) : f === 'riwayat');
 const multiSatker = (a: BarisAplikasi) => a.info?.multiSatker !== false;
 function wajibFitur(a: BarisAplikasi, f: string) {
   if (!punya(a, f)) throw new GalatAplikasi('Fitur ini tidak tersedia di aplikasi tersebut. Perbarui aplikasinya terlebih dahulu.', 400);
 }
-/** ?satker=<id> yang aman untuk diteruskan */
 const qSatker = (req: Request) => { const s = idP.safeParse(req.query.satker); return s.success ? `satker=${s.data}&` : ''; };
 
-/** Bungkus handler: galat aplikasi → pesan ramah */
 const h = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
   try { await fn(req, res); } catch (e) {
     if (e instanceof GalatAplikasi) return res.status(e.status).json({ pesan: e.message });
@@ -60,10 +51,6 @@ async function cek(a: BarisAplikasi) {
   }
 }
 
-/**
- * Segarkan info (status, versi, jumlah pengguna, fitur) aplikasi yang terakhir dicek lebih dari 5 menit lalu.
- * Dipanggil berkala dari index.ts dan saat daftar aplikasi dibuka, sehingga versi baru langsung terlihat tanpa menekan "Periksa".
- */
 let penyegaran: Promise<void> | null = null;
 export function segarkanBasi(): Promise<void> {
   penyegaran ??= (async () => {
@@ -73,21 +60,17 @@ export function segarkanBasi(): Promise<void> {
   return penyegaran;
 }
 
-/* ---------- Daftar & ringkasan ---------- */
 r.get('/', async (_req, res) => {
-  // tunggu penyegaran paling lama 4 detik agar daftar tetap cepat terbuka
   await Promise.race([segarkanBasi(), new Promise((s) => setTimeout(s, 4000))]);
   res.json((await q<BarisAplikasi>('SELECT * FROM aplikasi ORDER BY urutan, id')).map(tampil));
 });
 
-/** Periksa semua aplikasi sekaligus (dipakai Beranda). */
 r.post('/cek-semua', async (_req, res) => {
   const semua = await q<BarisAplikasi>('SELECT * FROM aplikasi WHERE aktif ORDER BY urutan, id');
   await Promise.all(semua.map(cek));
   res.json((await q<BarisAplikasi>('SELECT * FROM aplikasi ORDER BY urutan, id')).map(tampil));
 });
 
-/* ---------- Tambah / ubah / hapus sambungan ---------- */
 const Rahasia = z.string().trim().min(32, 'Rahasia sambungan minimal 32 karakter.').max(256);
 const Warna = z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#22473a');
 
@@ -96,7 +79,6 @@ r.post('/', h(async (req, res) => {
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
   const url = periksaUrl(p.data.url);
   if (await one('SELECT 1 FROM aplikasi WHERE url = $1', [url])) return res.status(409).json({ pesan: 'Aplikasi dengan alamat ini sudah terdaftar.' });
-  // uji sambungan dulu sebelum disimpan
   const info = await panggil(url, p.data.rahasia, 'GET', '/api/master/info');
   if (info?.protokol !== 1) return res.status(400).json({ pesan: 'Alamat ini bukan aplikasi yang mendukung Master Admin.' });
   const urutan = (await one<{ n: number }>('SELECT COALESCE(max(urutan), 0) + 1 AS n FROM aplikasi'))!.n;
@@ -146,7 +128,6 @@ r.post('/:id/cek', h(async (req, res) => {
   res.json({ ...hasil, aplikasi: tampil((await one<BarisAplikasi>('SELECT * FROM aplikasi WHERE id = $1', [a.id]))!) });
 }));
 
-/* ---------- Satker ---------- */
 r.get('/:id/satker', h(async (req, res) => { const a = await ambil(req); res.json(await ke(a, 'GET', '/api/master/satker')); }));
 
 const SatkerBaru = z.object({
@@ -175,7 +156,6 @@ r.patch('/:id/satker/:sid', h(async (req, res) => {
   res.json(hasil);
 }));
 
-/** Buat satker yang sama di beberapa aplikasi sekaligus. */
 r.post('/satker-serentak', h(async (req, res) => {
   const p = SatkerBaru.extend({ aplikasi: z.array(z.number().int().positive()).min(1).max(20) }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
@@ -191,7 +171,6 @@ r.post('/satker-serentak', h(async (req, res) => {
   res.json({ hasil });
 }));
 
-/* ---------- Pengguna ---------- */
 r.get('/:id/satker/:sid/pengguna', h(async (req, res) => {
   const a = await ambil(req); const sid = idP.parse(req.params.sid);
   res.json(await ke(a, 'GET', `/api/master/satker/${sid}/pengguna`));
@@ -210,10 +189,8 @@ r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   const a = await ambil(req); const uidTeks = String(req.params.uid); const uid = idPengguna.parse(/^\d+$/.test(uidTeks) ? Number(uidTeks) : uidTeks);
   const p = z.object({ satkerId: z.number().int().positive().optional(), nama: z.string().trim().min(2).max(100).optional(), peran: z.string().regex(/^[a-z]{3,20}$/).optional(),
     aktif: z.boolean().optional(), resetPassword: z.boolean().optional(), bukaKunci: z.boolean().optional(),
-    // hanya untuk aplikasi yang mengumumkan fitur 'ubah-data-pengguna'
     username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,30}$/, 'Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.').optional(),
     jabatan: z.string().trim().max(100).optional(),
-    // hanya untuk aplikasi yang mengumumkan fitur 'jenis-tugas' (Presensi Outsourcing: penjaga shift / kebersihan)
     tugas: z.enum(['penjaga', 'kebersihan']).optional() }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
   if ((p.data.username !== undefined || p.data.jabatan !== undefined) && !punya(a, 'ubah-data-pengguna'))
@@ -221,14 +198,12 @@ r.patch('/:id/pengguna/:uid', h(async (req, res) => {
   if (p.data.tugas !== undefined && !punya(a, 'jenis-tugas'))
     return res.status(400).json({ pesan: 'Aplikasi ini belum mendukung jenis tugas.' });
   if (a.info?.aplikasi === 'seemitra-lite' && !p.data.satkerId) return res.status(400).json({ pesan: 'Sertakan satker pengguna.' });
-  // hanya Seemitra yang butuh satkerId (id pengguna bisa sama di satker lain)
   const body = a.info?.aplikasi === 'seemitra-lite' ? p.data : (({ satkerId: _s, ...x }) => x)(p.data);
   const hasil = await ke(a, 'PATCH', `/api/master/pengguna/${uid}`, body);
   await catat(req, p.data.resetPassword ? 'reset_password_pengguna' : 'ubah_pengguna', a.nama, { pengguna: uid, satker: p.data.satkerId, ...p.data, satkerId: undefined });
   res.json(hasil);
 }));
 
-/** Hapus akun permanen di aplikasi. Wajib ada konfirmasi username/email (dicek ulang oleh aplikasi). */
 r.post('/:id/pengguna/:uid/hapus', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'hapus-pengguna');
   const uidTeks = String(req.params.uid); const uid = idPengguna.parse(/^\d+$/.test(uidTeks) ? Number(uidTeks) : uidTeks);
@@ -241,9 +216,6 @@ r.post('/:id/pengguna/:uid/hapus', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Logo aplikasi ----------
- * Diambil dari server aplikasi (info.logo, atau /logo.svg, /favicon.svg, /static/logo.svg, /favicon.ico),
- * disimpan di memori 6 jam, lalu disajikan dari domain Master Admin sendiri (tanpa skrip, tidak bisa menjalankan apa pun). */
 const TIPE_LOGO = /^(image\/svg\+xml|image\/png|image\/jpeg|image\/webp|image\/gif|image\/x-icon|image\/vnd\.microsoft\.icon)/;
 const cacheLogo = new Map<string, { sampai: number; tipe?: string; isi?: Buffer }>();
 async function ambilLogo(a: BarisAplikasi): Promise<{ sampai: number; tipe?: string; isi?: Buffer }> {
@@ -262,7 +234,7 @@ async function ambilLogo(a: BarisAplikasi): Promise<{ sampai: number; tipe?: str
       const hasil = { sampai: Date.now() + 6 * 3600e3, tipe: tipe.split(';')[0], isi };
       cacheLogo.set(kunci, hasil);
       return hasil;
-    } catch { /* coba berkas berikutnya */ }
+    } catch {  }
   }
   const kosong = { sampai: Date.now() + 10 * 60e3 };
   cacheLogo.set(kunci, kosong);
@@ -280,7 +252,6 @@ r.get('/:id/logo', h(async (req, res) => {
   res.send(l.isi);
 }));
 
-/* ---------- Pengguna aplikasi tanpa satker (mis. Tempa) ---------- */
 r.get('/:id/pengguna', h(async (req, res) => {
   const a = await ambil(req);
   if (multiSatker(a)) return res.status(400).json({ pesan: 'Aplikasi ini memakai satker; buka pengguna dari daftar satker.' });
@@ -306,8 +277,6 @@ r.post('/:id/undangan/batal', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* Kelola undangan yang belum dipakai (fitur 'kelola-undangan'): hapus permanen, atau buat tautan baru.
-   Aplikasi hanya menyimpan hash tautan, jadi "salin ulang" selalu menghasilkan tautan baru (yang lama tidak berlaku). */
 const IdUndangan = z.object({ id: z.number().int(), satkerId: z.number().int().positive().optional() }).strict();
 r.post('/:id/undangan/hapus', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kelola-undangan');
@@ -326,20 +295,17 @@ r.post('/:id/undangan/tautan', h(async (req, res) => {
   res.json(hasil);
 }));
 
-/* ---------- Ringkasan angka ---------- */
 r.get('/:id/statistik', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'statistik');
   res.json(multiSatker(a) ? { kartu: [] } : await ke(a, 'GET', '/api/master/statistik'));
 }));
 
-/* ---------- Pantauan trafik & kesehatan fitur (mis. backend aplikasi seluler) ---------- */
 r.get('/:id/pantauan', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'pantauan');
   const jam = Math.min(720, Math.max(1, Number(req.query.jam) || 24));
   res.json(await ke(a, 'GET', `/api/master/pantauan?jam=${jam}`));
 }));
 
-/* ---------- Rekap presensi (aplikasi Presensi Outsourcing) ---------- */
 const reBulan = /^\d{4}-(0[1-9]|1[0-2])$/;
 const reTanggal = /^\d{4}-\d{2}-\d{2}$/;
 r.get('/:id/rekap', h(async (req, res) => {
@@ -347,7 +313,6 @@ r.get('/:id/rekap', h(async (req, res) => {
   const bulan = String(req.query.bulan ?? '');
   res.json(await ke(a, 'GET', `/api/master/rekap${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
 }));
-/** Ekspor laporan presensi lengkap (per petugas per tanggal) untuk dijadikan Excel di peramban. */
 r.get('/:id/rekap/ekspor', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
   const q = z.object({ mulai: z.string().regex(reTanggal), sampai: z.string().regex(reTanggal),
@@ -365,7 +330,6 @@ r.get('/:id/rekap/pengguna/:uid', h(async (req, res) => {
   const uid = idP.parse(req.params.uid); const bulan = String(req.query.bulan ?? '');
   res.json(await ke(a, 'GET', `/api/master/rekap/pengguna/${uid}${reBulan.test(bulan) ? `?bulan=${bulan}` : ''}`));
 }));
-/** Reset presensi satu tanggal (uji coba / koreksi): 'semua' = datang & pulang dihapus, 'pulang' = hanya pulang & laporan. */
 const skemaReset = z.object({ tanggal: z.string().regex(reTanggal), bagian: z.enum(['semua', 'pulang']), penggunaId: z.number().int().positive().optional() });
 r.post('/:id/rekap/reset', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'rekap-presensi');
@@ -387,7 +351,6 @@ r.get('/:id/rekap/foto-bukti/:kid', h(async (req, res) => {
   res.send(f.isi);
 }));
 
-/** Setel jam datang & pulang seorang petugas pada satu tanggal (membuat presensi bila belum ada). */
 const skemaAturJam = z.object({ penggunaId: z.number().int().positive(), tanggal: z.string().regex(reTanggal),
   jamDatang: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), jamPulang: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]) });
 r.post('/:id/rekap/atur-jam', h(async (req, res) => {
@@ -395,7 +358,6 @@ r.post('/:id/rekap/atur-jam', h(async (req, res) => {
   res.json(await ke(a, 'POST', '/api/master/presensi/atur', skemaAturJam.parse(req.body)));
 }));
 
-/* ---------- Absensi manual (aplikasi Presensi Outsourcing) ---------- */
 r.get('/:id/absensi-manual', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'absensi-manual');
   const st = String(req.query.status ?? '');
@@ -412,14 +374,12 @@ r.get('/:id/absensi-manual/:mid/bukti', h(async (req, res) => {
   const mid = idP.parse(req.params.mid);
   const f = await panggilBerkas(a.url, dekripsi(a.rahasia), `/api/master/absensi-manual/${mid}/bukti`, true);
   const pdf = f.tipe === 'application/pdf';
-  // PDF dibuka dengan penampil PDF bawaan browser (tidak bisa di bawah CSP sandbox); gambar tetap disandbox.
   res.set({ 'Content-Type': f.tipe, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': `inline; filename="bukti-absensi-manual-${mid}.${pdf ? 'pdf' : 'jpg'}"`,
     'Content-Security-Policy': pdf ? "default-src 'none'" : "default-src 'none'; sandbox" });
   res.send(f.isi);
 }));
 
-/* ---------- Riwayat, catatan masuk, sesi aktif ---------- */
 r.get('/:id/riwayat', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'riwayat');
   res.json(await ke(a, 'GET', `/api/master/riwayat?${qSatker(req)}batas=150`));
@@ -441,7 +401,6 @@ r.post('/:id/sesi/cabut', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Pengaturan aplikasi (formulir dari skema aplikasi) ---------- */
 r.get('/:id/pengaturan', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'pengaturan');
   res.json(await ke(a, 'GET', '/api/master/pengaturan'));
@@ -455,7 +414,6 @@ r.patch('/:id/pengaturan', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Kendali fitur: aktif/nonaktif fitur aplikasi per satker, peran, atau pengguna ---------- */
 const Pengecualian = z.object({
   satkerId: z.number().int().positive().nullish(), peran: z.string().regex(/^[a-z0-9_-]{1,30}$/).nullish(),
   penggunaId: z.union([z.number().int(), z.string().regex(/^[\w.@:-]{1,80}$/)]).nullish(), aktif: z.boolean(), label: z.string().max(160).nullish(),
@@ -473,7 +431,6 @@ r.patch('/:id/kendali-fitur', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Kunci integrasi (Auto POK) ---------- */
 const IzinKunci = z.enum(['baca', 'unggah', 'tetapkan']);
 r.get('/:id/kunci-integrasi', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kunci-integrasi');
@@ -485,7 +442,7 @@ r.post('/:id/kunci-integrasi', h(async (req, res) => {
   if (!p.success) return res.status(400).json({ pesan: p.error.issues[0]?.message || 'Data tidak valid.' });
   const hasil = await ke(a, 'POST', '/api/master/kunci-integrasi', p.data);
   await catat(req, 'buat_kunci_integrasi', a.nama, p.data);
-  res.json(hasil); // kunci hanya ditampilkan sekali, tidak disimpan di Master Admin
+  res.json(hasil);
 }));
 r.patch('/:id/kunci-integrasi/:kid', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kunci-integrasi');
@@ -497,7 +454,6 @@ r.patch('/:id/kunci-integrasi/:kid', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Integrasi Auto POK (di Seemitra Lite) ---------- */
 r.get('/:id/integrasi-pok', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
   res.json(await ke(a, 'GET', '/api/master/integrasi-pok'));
@@ -516,7 +472,6 @@ r.post('/:id/integrasi-pok/putus', h(async (req, res) => {
   await catat(req, 'putuskan_auto_pok', a.nama);
   res.json({ ok: true });
 }));
-/* ---------- Integrasi Fasih SM (di Seemitra Lite): satu alamat API + katalog survei per Kedeputian untuk semua satker ---------- */
 const EntriFasih = z.object({
   id: z.string().trim().max(40).optional(), nama: z.string().trim().max(160).default(''), survei: z.string().trim().min(1).max(200),
   periode: z.string().trim().max(60).default(''), kedeputian: z.string().trim().max(40).default(''), ro: z.string().trim().max(20).default(''),
@@ -559,7 +514,6 @@ r.post('/:id/integrasi-fasih/putus', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/** Sambungkan otomatis: buat kunci di aplikasi Auto POK yang terdaftar di sini, lalu pasang di Seemitra. Kunci tidak pernah melewati browser. */
 r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'integrasi-pok');
   const p = z.object({ sumber: z.number().int().positive(), izin: IzinKunci.default('baca') }).strict().safeParse(req.body);
@@ -571,7 +525,6 @@ r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
   try {
     await ke(a, 'POST', '/api/master/integrasi-pok', { url: sumber.url, kunci: k.kunci });
   } catch (e) {
-    // gagal dipasang → kunci yang baru dibuat langsung dicabut agar tidak menggantung
     await ke(sumber, 'PATCH', `/api/master/kunci-integrasi/${k.id}`, { cabut: true }).catch(() => undefined);
     throw e;
   }
@@ -579,7 +532,6 @@ r.post('/:id/integrasi-pok/otomatis', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* ---------- Login sekali klik ---------- */
 r.post('/:id/sso', h(async (req, res) => {
   const a = await ambil(req);
   const p = z.object({ satkerId: z.number().int().positive().nullable().default(null), penggunaId: idPengguna.nullable().default(null) }).strict().safeParse(req.body ?? {});
@@ -589,9 +541,7 @@ r.post('/:id/sso', h(async (req, res) => {
   if (multiSatker(a)) body.satkerId = p.data.satkerId;
   if (p.data.penggunaId) body.penggunaId = p.data.penggunaId;
   const hasil = await ke(a, 'POST', '/api/master/sso', body);
-  // hanya alamat aplikasi itu sendiri yang boleh dibuka
   if (typeof hasil?.url !== 'string' || !hasil.url.startsWith(a.url + '/api/sso/')) {
-    // aplikasi di belakang domain lain (mis. domain kustom) → izinkan bila host sama dengan info aplikasi
     const host = (() => { try { return new URL(hasil.url).host; } catch { return ''; } })();
     if (host !== new URL(a.url).host) return res.status(502).json({ pesan: 'Aplikasi mengembalikan tautan masuk yang tidak dikenal.' });
   }

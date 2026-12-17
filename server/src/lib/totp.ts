@@ -1,4 +1,3 @@
-/** Verifikasi 2 langkah (TOTP, aplikasi autentikator seperti Google Authenticator). */
 import * as OTPAuth from 'otpauth';
 
 export const buatRahasiaTotp = () => new OTPAuth.Secret({ size: 20 }).base32;

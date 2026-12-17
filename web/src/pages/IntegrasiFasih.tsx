@@ -1,9 +1,3 @@
-/**
- * INTEGRASI FASIH SM (untuk Seemitra Lite)
- * Satu alamat API Fasih SM + token untuk seluruh satker (alamatnya sama se-Indonesia); wilayah tiap satker
- * dikenali otomatis dari kode satkernya. Katalog survei per Kedeputian menentukan kegiatan mana yang ditarik
- * (dicocokkan lewat RO dan/atau kata kunci nama kegiatan). Admin satker di Seemitra hanya melihat pemberitahuan.
- */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CloudDownload, Plus, RefreshCw, Settings2, Trash2 } from 'lucide-react';
@@ -35,7 +29,6 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
       katalog: q.data.katalog.map((e) => ({ ...e, kataKunci: e.kataKunci.join(', '), satker: (e.satker ?? []).join(', ') })) });
   }, [q.data, f]);
   const segar = () => qc.invalidateQueries({ queryKey: ['integrasi-fasih', a.id] });
-  // ambil data terbaru DULU, baru isi ulang formulir (agar formulir tidak terisi data lama)
   const muatUlangForm = async () => { await qc.refetchQueries({ queryKey: ['integrasi-fasih', a.id] }); setF(null); };
   const simpan = useMutation({
     mutationFn: () => api(`/aplikasi/${a.id}/integrasi-fasih`, { body: { ...f!, katalog: f!.katalog.map((e) => ({ ...e, id: e.id || undefined })) } }),
@@ -51,7 +44,6 @@ export function TabIntegrasiFasih({ a }: { a: Aplikasi }) {
     onError: (e: Error) => beri(e.message, 'galat'),
   });
   const refKatalog = useRef<HTMLDivElement>(null);
-  /** Kegiatan yang terdeteksi di Seemitra Lite → baris katalog baru khusus satker itu (tinggal isi ID survei Fasih SM) */
   const aturDariKegiatan = (kode: string, k: Kandidat) => {
     const kata = k.nama.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
     setF({ ...f!, katalog: [...f!.katalog, { nama: k.nama, survei: '', periode: k.bulan ?? '', kedeputian: k.kedeputian, ro: '', kataKunci: kata, aktif: true, satker: kode }] });

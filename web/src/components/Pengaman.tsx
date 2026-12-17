@@ -1,7 +1,3 @@
-/**
- * Pengaman halaman: bila satu halaman gagal ditampilkan (galat program),
- * pengguna melihat pesan dan tombol muat ulang, bukan halaman kosong.
- */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface Props { children: ReactNode; kunci?: string }

@@ -1,6 +1,3 @@
-/**
- * Uji fungsi + keamanan Master Admin. Jalankan: DATABASE_URL=<db uji kosong> npm test
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -21,7 +18,6 @@ const app = buatApp();
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const ag = () => request.agent(app).set('User-Agent', UA).set('Host', '127.0.0.1').set('Origin', 'http://127.0.0.1');
 
-/* ---------- Aplikasi tiruan yang memeriksa tanda tangan seperti Auto POK / Seemitra ---------- */
 const RAHASIA = 'rahasia-aplikasi-tiruan-minimal-32-karakter!!';
 const diterima: { method: string; path: string; body: any }[] = [];
 const tiruan = express();
@@ -82,7 +78,7 @@ test('tambah aplikasi: rahasia salah ditolak, benar diterima, rahasia tidak pern
   const l = await a.get('/api/aplikasi').expect(200);
   assert.ok(!JSON.stringify(l.body).includes(RAHASIA));
   const db = await pool.query('SELECT rahasia FROM aplikasi');
-  assert.ok(!db.rows[0].rahasia.includes(RAHASIA)); // tersimpan terenkripsi
+  assert.ok(!db.rows[0].rahasia.includes(RAHASIA));
 });
 
 test('jembatan ke aplikasi memakai tanda tangan & hanya jalur tetap', async () => {
@@ -94,12 +90,9 @@ test('jembatan ke aplikasi memakai tanda tangan & hanya jalur tetap', async () =
   await a.post(`/api/aplikasi/${id}/satker`).set('X-CSRF-Token', csrf).set('Content-Type', 'application/json').send('{"kode":"999999","kodeBps":"9999","nama":"Satker Baru","__proto__":{"admin":true}}').expect(400);
   await a.post(`/api/aplikasi/${id}/satker`).set('X-CSRF-Token', csrf).send({ kode: '999999', kodeBps: '9999', nama: 'Satker Baru' }).expect(200);
   assert.deepEqual(diterima.at(-1)?.body, { kode: '999999', kodeBps: '9999', nama: 'Satker Baru' });
-  // path traversal lewat parameter tidak bisa membentuk jalur bebas
   await a.get(`/api/aplikasi/${id}/satker/..%2F..%2Finfo/pengguna`).expect((x) => assert.ok(x.status === 400 || x.status === 404));
-  // tautan SSO ke domain lain ditolak (anti open-redirect)
   const sso = await a.post(`/api/aplikasi/${id}/sso`).set('X-CSRF-Token', csrf).send({ satkerId: 1 });
   assert.equal(sso.status, 502);
-  // satker serentak
   const ser = await a.post('/api/aplikasi/satker-serentak').set('X-CSRF-Token', csrf).send({ kode: '888888', kodeBps: '8888', nama: 'Serentak', aplikasi: [id, 9999] }).expect(200);
   assert.equal(ser.body.hasil.filter((x: any) => x.ok).length, 1);
 });
@@ -115,12 +108,11 @@ test('verifikasi 2 langkah: aktifkan lalu login wajib kode', async () => {
   const { a: b, r } = await masuk('master', 'SangatRahasia2027');
   assert.equal(r.body.perlu2fa, true);
   assert.equal(r.body.csrf, undefined);
-  await b.get('/api/aplikasi').expect(401); // belum masuk sebelum kode benar
+  await b.get('/api/aplikasi').expect(401);
   await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: '123456' }).expect(401);
   const ok = await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: kode() }).expect(200);
   assert.ok(ok.body.csrf);
-  await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: kode() }).expect(410); // tiket sekali pakai
-  // rahasia TOTP tersimpan terenkripsi
+  await b.post('/api/auth/login-2fa').send({ tiket: r.body.tiket, kode: kode() }).expect(410);
   const db = await pool.query('SELECT totp_rahasia FROM akun WHERE username = $1', ['master']);
   assert.ok(!String(db.rows[0].totp_rahasia).includes(rahasiaTotp));
 });

@@ -1,14 +1,9 @@
-/**
- * Komponen isian custom yang mengikuti tema aplikasi (pengganti select, checkbox,
- * isian angka tahun, dan datalist bawaan browser).
- */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Minus, Plus } from 'lucide-react';
 import { cx } from './ui';
 
-/* ---------- Posisi melayang (tidak terpotong tabel/kontainer) ---------- */
 function usePosisi(buka: boolean, ref: React.RefObject<HTMLElement | null>, tinggiMaks: number, lebarDiminta?: number) {
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number; maxH: number } | null>(null);
   useLayoutEffect(() => {
@@ -18,10 +13,7 @@ function usePosisi(buka: boolean, ref: React.RefObject<HTMLElement | null>, ting
       const bawah = window.innerHeight - r.bottom - 8;
       const atas = r.top - 8;
       const keAtas = bawah < Math.min(tinggiMaks, 220) && atas > bawah;
-      // Lebar menu tidak boleh melebihi layar, dan menu selalu digeser agar utuh di dalam layar
-      // (termasuk saat lebarMenu lebih lebar dari tombolnya, mis. di panel samping kanan).
       const width = Math.min(Math.max(r.width, lebarDiminta ?? 0, 180), window.innerWidth - 16);
-      // Tombol di sisi kanan layar: rata kanan dengan tombol, bukan menempel ke tepi layar
       const awal = r.left + width > window.innerWidth - 8 ? r.right - width : r.left;
       const left = Math.max(8, Math.min(awal, window.innerWidth - width - 8));
       setPos(keAtas
@@ -45,7 +37,6 @@ function useKlikLuar(aktif: boolean, refs: React.RefObject<HTMLElement | null>[]
   }, [aktif, refs, tutup]);
 }
 
-/* ---------- Pilih (pengganti <select>) ---------- */
 export interface OpsiPilih<T extends string | number> { nilai: T; label: ReactNode; teks?: string; keterangan?: ReactNode; lencana?: ReactNode }
 
 export function Pilih<T extends string | number>({ nilai, ubah, opsi, label, placeholder = 'Pilih…', disabled, gelap, kecil, className, lebarMenu, ariaLabel }: {
@@ -131,7 +122,6 @@ export function Pilih<T extends string | number>({ nilai, ubah, opsi, label, pla
   );
 }
 
-/* ---------- Kotak centang ---------- */
 export function Centang({ nilai, ubah, label, disabled, className }: { nilai: boolean; ubah: (b: boolean) => void; label?: ReactNode; disabled?: boolean; className?: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={nilai} disabled={disabled} onClick={() => ubah(!nilai)}
@@ -146,7 +136,6 @@ export function Centang({ nilai, ubah, label, disabled, className }: { nilai: bo
   );
 }
 
-/* ---------- Sakelar (untuk ya/tidak) ---------- */
 export function Sakelar({ nilai, ubah, disabled, warna = 'hutan', ariaLabel }: { nilai: boolean; ubah: (b: boolean) => void; disabled?: boolean; warna?: 'hutan' | 'ungu'; ariaLabel?: string }) {
   return (
     <button type="button" role="switch" aria-checked={nilai} aria-label={ariaLabel} disabled={disabled} onClick={() => ubah(!nilai)}
@@ -158,7 +147,6 @@ export function Sakelar({ nilai, ubah, disabled, warna = 'hutan', ariaLabel }: {
   );
 }
 
-/* ---------- Pemilih tahun (pengganti input number) ---------- */
 export function PilihTahun({ nilai, ubah, label, bantuan, disabled, min = 2000, max = 2100 }: { nilai: number; ubah: (n: number) => void; label?: string; bantuan?: ReactNode; disabled?: boolean; min?: number; max?: number }) {
   const [arah, setArah] = useState(1);
   const geser = (d: number) => { const n = Math.min(max, Math.max(min, nilai + d)); if (n !== nilai) { setArah(d); ubah(n); } };
@@ -182,7 +170,6 @@ export function PilihTahun({ nilai, ubah, label, bantuan, disabled, min = 2000, 
   );
 }
 
-/* ---------- Isian dengan saran (pengganti datalist) ---------- */
 export function IsianSaran({ label, nilai, ubah, saran, placeholder, disabled, maxLength }: {
   label?: string; nilai: string; ubah: (s: string) => void; saran: string[]; placeholder?: string; disabled?: boolean; maxLength?: number;
 }) {
@@ -233,7 +220,6 @@ export function IsianSaran({ label, nilai, ubah, saran, placeholder, disabled, m
   );
 }
 
-/* ---------- PilihTanggal (pengganti <input type="date">) ---------- */
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const HARI_PENDEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const keIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -256,7 +242,7 @@ export function PilihTanggal({ nilai, ubah, label, min, max, kecil, className, a
   }, [buka]);
 
   const y = lihat.getFullYear(), m = lihat.getMonth();
-  const geser = (new Date(y, m, 1).getDay() + 6) % 7; // Senin = kolom pertama
+  const geser = (new Date(y, m, 1).getDay() + 6) % 7;
   const jumlah = new Date(y, m + 1, 0).getDate();
   const sel: (string | null)[] = [...Array(geser).fill(null), ...Array.from({ length: jumlah }, (_, i) => keIso(new Date(y, m, i + 1)))];
   while (sel.length % 7) sel.push(null);
@@ -319,7 +305,6 @@ export function PilihTanggal({ nilai, ubah, label, min, max, kecil, className, a
   );
 }
 
-/* ---------- PilihJam (pengganti <input type="time">), format 24 jam ---------- */
 export function PilihJam({ nilai, ubah, label, bolehKosong, placeholder = 'Belum diisi', className, ariaLabel }: {
   nilai: string; ubah: (jj_mm: string) => void; label?: string; bolehKosong?: boolean; placeholder?: string; className?: string; ariaLabel?: string;
 }) {

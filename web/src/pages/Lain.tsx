@@ -22,7 +22,6 @@ const NAMA_AKSI: Record<string, string> = {
   atur_fasih: 'Atur integrasi Fasih SM', tarik_fasih: 'Tarik Fasih SM sekarang', hapus_fasih: 'Hapus integrasi Fasih SM', atur_fasih_satker: 'Atur layanan Fasih SM per satker',
 };
 
-/* ================= Ganti password ================= */
 export function FormGantiPassword({ wajib }: { wajib?: boolean }) {
   const { segarkan } = useSesi();
   const { beri } = useNotif();
@@ -65,7 +64,6 @@ export function WajibGanti() {
   );
 }
 
-/* ================= Akun & keamanan ================= */
 export function AkunKeamanan() {
   return (
     <>
@@ -122,7 +120,6 @@ function DuaLangkah() {
   );
 }
 
-/** Perangkat yang tidak perlu kode 2 langkah lagi (dicentang "Percayai perangkat ini" saat masuk) */
 function PerangkatTepercaya() {
   const qc = useQueryClient(); const { beri, tanya } = useNotif();
   const q = useQuery({ queryKey: ['perangkat'], queryFn: () => api<{ id: number; nama: string; ip: string | null; dibuat: string; dipakaiTerakhir: string; kedaluwarsa: string; perangkatIni: boolean }[]>('/auth/perangkat') });
@@ -214,7 +211,6 @@ function AkunMaster() {
   );
 }
 
-/* ================= Riwayat ================= */
 export function Riwayat() {
   const [hal, setHal] = useState(1);
   const [cari, setCari] = useState(''); const [aktif, setAktif] = useState('');
@@ -248,7 +244,6 @@ export function Riwayat() {
   );
 }
 
-/* ================= Panduan ================= */
 const BAGIAN: { judul: string; isi: string[] }[] = [
   { judul: 'Menyambungkan aplikasi baru', isi: [
     'Di Railway, buka layanan aplikasi (mis. Auto POK) → Variables → isi MASTER_API_SECRET dengan teks acak minimal 32 karakter.',

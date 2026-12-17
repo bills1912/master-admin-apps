@@ -1,4 +1,3 @@
-/** Penghubung ke server. Semua permintaan lewat fungsi `api`. */
 let csrf = '';
 export const setCsrf = (t: string) => { csrf = t; };
 
@@ -35,7 +34,6 @@ export async function api<T = any>(path: string, o: Opsi = {}): Promise<T> {
   return data as T;
 }
 
-/** Unduh file (misal Excel) dengan sesi yang sedang aktif. */
 export async function unduh(path: string, namaFile: string) {
   const res = await fetch('/api' + path, { credentials: 'same-origin' });
   if (!res.ok) throw new ApiError('Gagal mengunduh file.', res.status);
@@ -51,20 +49,14 @@ export interface Akun { id: number; username: string; nama: string; wajibGantiPa
 export interface PeranApp { kode: string; nama: string; keterangan?: string }
 export interface InfoApp {
   aplikasi: string; nama: string; protokol: number; keterangan?: string; peran: PeranApp[];
-  /** versi aplikasi (package.json) dan kode commit build Railway */
   versi?: string | null; komit?: string | null;
   jumlahSatker: number; jumlahSatkerAktif?: number; jumlahPengguna: number; aktivitasTerakhir?: string | null;
   kolomSatker?: { kode: string; kodeBps?: string }; caraBuatPengguna?: 'sandi' | 'undangan' | 'tidak';
-  /** false = aplikasi tanpa satker (mis. Tempa) */
   multiSatker?: boolean;
-  /** fitur yang diumumkan aplikasi: statistik, riwayat, log-masuk, sesi, pengaturan, integrasi-pok, integrasi-fasih, kunci-integrasi, sso-pengguna, batal-undangan, progres, rekap-presensi */
   fitur?: string[];
-  /** 'seluler' = backend aplikasi seluler */
   jenis?: 'web' | 'seluler' | 'desktop';
-  /** isian identitas akun saat membuat pengguna (bawaan: username) */
   isianAkun?: { label: string; bantuan?: string; jenis?: 'email' | 'teks' };
   logo?: string;
-  /** istilah khusus aplikasi tanpa akun biasa (mis. "Perangkat" di iBT Simulator, "Akun" token di English Days) */
   istilah?: { pengguna?: string; jamak?: string; nonaktif?: string; aksiNonaktif?: string; aksiAktif?: string; terakhir?: string; konfirmasiNonaktif?: string; hapus?: string };
 }
 export interface Aplikasi {
@@ -90,13 +82,10 @@ export interface SesiApp { id: string; username: string; satkerKode?: string; sa
 export interface LogMasukApp { id: number; waktu: string; username: string; ip?: string | null; perangkat?: string | null; hasil: string; berhasil: boolean; satkerKode?: string | null; satkerNama?: string | null }
 export interface KunciApp { id: number; nama: string; awalan: string; izin: 'baca' | 'unggah' | 'tetapkan'; dibuatPada: string; dipakaiPada: string | null; dipakaiIp: string | null; dicabutPada: string | null }
 export interface IsianPengaturan { kunci: string; label: string; jenis: 'pilihan' | 'teks' | 'angka' | 'saklar' | 'peta'; nilai: string | number | boolean; bantuan?: string; opsi?: { nilai: string; label: string; keterangan?: string }[]; min?: number; max?: number;
-  /** jenis 'peta': kunci isian lain yang diatur lewat peta */
   kunciLat?: string; kunciLng?: string; kunciRadius?: string; kunciToleransi?: string }
-/** Kendali fitur (fitur 'kendali-fitur'): fitur di dalam aplikasi yang bisa diaktifkan/dinonaktifkan per satker, peran, atau pengguna */
 export interface PengecualianFitur { satkerId?: number | null; peran?: string | null; penggunaId?: number | string | null; aktif: boolean; label?: string | null }
 export interface FiturApp { kode: string; nama: string; keterangan?: string; grup?: string; aktif: boolean; pengecualian: PengecualianFitur[]; catatan?: string }
 export interface KendaliFitur { cakupan: ('satker' | 'peran' | 'pengguna')[]; peran: PeranApp[]; fitur: FiturApp[]; catatan?: string }
 export interface SkemaPengaturan { bagian: { judul: string; keterangan?: string; isian: IsianPengaturan[] }[] }
-/** Aplikasi mengumumkan fiturnya; aplikasi lama tanpa daftar fitur hanya punya satker/pengguna/riwayat */
 export const punya = (a: Aplikasi | undefined, f: string) => (a?.info?.fitur ? a.info.fitur.includes(f) : f === 'riwayat');
 export const pakaiSatker = (a: Aplikasi | undefined) => a?.info?.multiSatker !== false;

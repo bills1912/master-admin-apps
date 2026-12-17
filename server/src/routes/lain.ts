@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { one, q } from '../db.js';
 import { catat } from '../lib/auth.js';
 
-/* ================= Akun Master Admin ================= */
 export const rAkun = Router();
 const sandiSementara = () => {
   const huruf = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -49,13 +48,11 @@ rAkun.patch('/:id', async (req, res) => {
       totp_aktif = CASE WHEN $5 THEN FALSE ELSE totp_aktif END, totp_rahasia = CASE WHEN $5 THEN NULL ELSE totp_rahasia END WHERE id = $1`,
     [u.id, p.data.aktif ?? null, pw ? await bcrypt.hash(pw, 12) : null, Boolean(p.data.bukaKunci || pw), Boolean(p.data.matikan2fa)]);
   if (pw || p.data.aktif === false || p.data.matikan2fa) await q('DELETE FROM sesi WHERE akun_id = $1', [u.id]);
-  // reset password / nonaktif / matikan 2 langkah → perangkat tepercaya akun itu harus verifikasi ulang
   if (pw || p.data.aktif === false || p.data.matikan2fa) await q('DELETE FROM perangkat_tepercaya WHERE akun_id = $1', [u.id]);
   await catat(req, 'ubah_akun_master', null, { username: u.username, ...p.data });
   res.json({ ok: true, passwordSementara: pw });
 });
 
-/* ================= Riwayat Master Admin ================= */
 export const rRiwayat = Router();
 rRiwayat.get('/', async (req, res) => {
   const hal = z.coerce.number().int().min(1).max(10000).catch(1).parse(req.query.hal);

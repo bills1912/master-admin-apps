@@ -27,7 +27,6 @@ export default function Beranda() {
     onSuccess: (d) => qc.setQueryData(['aplikasi'], d),
     onError: (e: Error) => beri(e.message, 'galat'),
   });
-  // periksa status semua aplikasi setiap kali Beranda dibuka
   useEffect(() => { if (q.data?.length) cekSemua.mutate(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [q.data?.length]);
 
   const daftar = q.data ?? [];

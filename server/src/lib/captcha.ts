@@ -1,8 +1,3 @@
-/**
- * CAPTCHA login.
- * - Jika TURNSTILE_SITE_KEY & TURNSTILE_SECRET_KEY diisi → pakai Cloudflare Turnstile.
- * - Jika tidak → pakai CAPTCHA gambar bawaan (huruf/angka yang diacak).
- */
 import crypto from 'node:crypto';
 import svgCaptcha from 'svg-captcha';
 import { config, turnstileEnabled } from '../config.js';
@@ -10,7 +5,6 @@ import { config, turnstileEnabled } from '../config.js';
 interface Tantangan { hash: string; kedaluwarsa: number }
 const simpanan = new Map<string, Tantangan>();
 const BATAS = 5000;
-// Khusus pengujian otomatis (NODE_ENV=test). Tidak aktif di produksi.
 const UJI = process.env.NODE_ENV === 'test' && !config.isProd;
 const jawabanUji = new Map<string, string>();
 export const __jawabanUji = (id: string) => (UJI ? jawabanUji.get(id) : undefined);
@@ -53,7 +47,7 @@ export async function cekCaptcha(input: { captchaId?: string; captchaJawaban?: s
   const { captchaId, captchaJawaban } = input;
   if (!captchaId || !captchaJawaban) return false;
   const t = simpanan.get(captchaId);
-  simpanan.delete(captchaId); // sekali pakai
+  simpanan.delete(captchaId);
   if (!t || t.kedaluwarsa < Date.now()) return false;
   const a = Buffer.from(t.hash, 'hex');
   const b = Buffer.from(hashJawaban(captchaId, captchaJawaban), 'hex');

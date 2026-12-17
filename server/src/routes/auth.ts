@@ -18,14 +18,9 @@ export const aturanPassword = z.string().min(12, 'Password minimal 12 karakter.'
 
 r.get('/captcha', batasCaptcha, (_req, res) => { res.json(buatCaptcha()); });
 
-/* ---------- Perangkat tepercaya ----------
- * Cookie acak (httpOnly, SameSite=Strict, hanya untuk /api/auth) → hash-nya disimpan di tabel perangkat_tepercaya.
- * Berlaku 90 hari sejak terakhir dipakai (diperpanjang setiap login). Nama peramban+OS ikut dicek: bila berbeda, dianggap perangkat lain.
- * Semua perangkat tepercaya dihapus saat password diganti atau verifikasi 2 langkah dimatikan. */
 const COOKIE_PERANGKAT = 'ma_perangkat';
 const MASA_PERANGKAT_HARI = 90;
 const shaToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
-/** "Chrome · Windows" dari user-agent */
 export function namaPerangkat(ua: string) {
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Peramban';
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'perangkat lain';
@@ -44,13 +39,11 @@ async function percayaiPerangkat(req: any, res: any, akunId: number) {
   const token = crypto.randomBytes(32).toString('base64url');
   await q(`INSERT INTO perangkat_tepercaya (akun_id, token_hash, nama, ip, kedaluwarsa) VALUES ($1, $2, $3, $4, now() + make_interval(days => $5))`,
     [akunId, shaToken(token), namaPerangkat(String(req.get('user-agent') ?? '')), ipDari(req), MASA_PERANGKAT_HARI]);
-  // paling banyak 10 perangkat per akun: yang paling lama tidak dipakai dihapus
   await q(`DELETE FROM perangkat_tepercaya WHERE akun_id = $1 AND id NOT IN (SELECT id FROM perangkat_tepercaya WHERE akun_id = $1 ORDER BY dipakai_terakhir DESC LIMIT 10)`, [akunId]);
   res.cookie(COOKIE_PERANGKAT, token, opsiCookiePerangkat());
 }
 const hapusSemuaPerangkat = (akunId: number) => q('DELETE FROM perangkat_tepercaya WHERE akun_id = $1', [akunId]);
 
-/* Tiket langkah 2 (TOTP): berlaku 3 menit, sekali pakai */
 const tiket2fa = new Map<string, { akunId: number; kedaluwarsa: number }>();
 setInterval(() => { const t = Date.now(); for (const [k, v] of tiket2fa) if (v.kedaluwarsa < t) tiket2fa.delete(k); }, 60_000).unref();
 
@@ -88,7 +81,6 @@ r.post('/login', batasLogin, async (req, res) => {
     return res.status(401).json({ pesan: GAGAL });
   }
   if (u.totp_aktif) {
-    // perangkat tepercaya: lewati kode 2 langkah (password & CAPTCHA tetap wajib)
     const d = await perangkatDikenali(req, u.id);
     if (d) {
       await catat(req, 'login_perangkat_tepercaya', null, { perangkat: d.nama }, { id: u.id, username: u.username });
@@ -140,12 +132,11 @@ r.post('/ganti-password', wajibSesi, cekCsrf, async (req, res) => {
   if (await bcrypt.compare(p.data.passwordBaru, u.password_hash)) return res.status(400).json({ pesan: 'Password baru harus berbeda dari password lama.' });
   await q('UPDATE akun SET password_hash = $2, wajib_ganti_password = FALSE WHERE id = $1', [u.id, await bcrypt.hash(p.data.passwordBaru, 12)]);
   await q('DELETE FROM sesi WHERE akun_id = $1 AND id_hash <> $2', [u.id, req.akun!.sessionHash]);
-  await hapusSemuaPerangkat(u.id); // password baru → semua perangkat harus verifikasi ulang
+  await hapusSemuaPerangkat(u.id);
   await catat(req, 'ganti_password');
   res.json({ ok: true });
 });
 
-/* ---------- Verifikasi 2 langkah ---------- */
 const calon2fa = new Map<number, { rahasia: string; kedaluwarsa: number }>();
 r.post('/2fa/mulai', wajibLogin, cekCsrf, async (req, res) => {
   const rahasia = buatRahasiaTotp();
@@ -172,7 +163,6 @@ r.post('/2fa/matikan', wajibLogin, cekCsrf, async (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- Daftar perangkat tepercaya milik akun yang sedang masuk ---------- */
 r.get('/perangkat', wajibLogin, async (req, res) => {
   const token = req.cookies?.[COOKIE_PERANGKAT];
   const kini = typeof token === 'string' ? shaToken(token) : '';

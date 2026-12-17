@@ -1,4 +1,3 @@
-// Server khusus uji tampilan (BUKAN untuk produksi): menambah rute pembaca jawaban CAPTCHA.
 process.env.NODE_ENV = 'test';
 const { buatApp } = await import('../src/index.js');
 const { migrate } = await import('../src/migrate.js');

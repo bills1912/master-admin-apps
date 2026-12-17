@@ -1,7 +1,6 @@
 import pg from 'pg';
 import { config } from './config.js';
 
-// Angka NUMERIC dari PostgreSQL dikembalikan sebagai number JavaScript
 pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
 

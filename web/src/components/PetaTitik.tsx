@@ -4,15 +4,9 @@ import 'leaflet/dist/leaflet.css';
 import { Crosshair, MapPin, RotateCcw } from 'lucide-react';
 import { Tombol } from './ui';
 
-/**
- * Pemilih titik di peta (Leaflet): klik peta atau geser penanda. Menampilkan lingkaran radius
- * dan, bila ada, lingkaran putus-putus radius + kelonggaran GPS. Peta dasar: Google Hybrid (bawaan),
- * Google Satelit, OpenStreetMap.
- */
 export function PetaTitik({ lat, lng, radius, toleransi, ubah, awal }: {
   lat: number; lng: number; radius: number; toleransi?: number;
   ubah: (lat: number, lng: number) => void;
-  /** titik yang tersimpan di server — untuk tombol "Kembalikan" */
   awal?: { lat: number; lng: number };
 }) {
   const wadah = useRef<HTMLDivElement>(null);
@@ -26,7 +20,6 @@ export function PetaTitik({ lat, lng, radius, toleransi, ubah, awal }: {
   const [salahTempel, setSalahTempel] = useState(false);
   const sah = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 
-  // buat peta sekali
   useEffect(() => {
     if (!wadah.current || peta.current) return;
     const titik: L.LatLngExpression = sah ? [lat, lng] : [1.7450041, 98.777413];
@@ -55,13 +48,11 @@ export function PetaTitik({ lat, lng, radius, toleransi, ubah, awal }: {
     penanda.current.on('dragend', (e) => pindah((e.target as L.Marker).getLatLng()));
     m.on('click', (e: L.LeafletMouseEvent) => pindah(e.latlng));
     peta.current = m;
-    // ukuran wadah bisa berubah saat animasi kartu selesai
     const t = setTimeout(() => m.invalidateSize(), 400);
     return () => { clearTimeout(t); m.remove(); peta.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ikuti perubahan nilai (dari klik peta, isian teks, atau tombol)
   useEffect(() => {
     if (!sah || !peta.current) return;
     const p = L.latLng(lat, lng);
@@ -77,7 +68,6 @@ export function PetaTitik({ lat, lng, radius, toleransi, ubah, awal }: {
 
   const pusatkan = () => { if (sah && peta.current) peta.current.setView([lat, lng], Math.max(peta.current.getZoom(), 18)); };
 
-  /** Terima "1.7450041, 98.777413", tautan Google Maps panjang (…/@1.74,98.77,… atau ?q=1.74,98.77). */
   const pakaiTempel = () => {
     const t = tempel.trim();
     const pola = [/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /[?&](?:q|query|ll|center)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/, /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/];

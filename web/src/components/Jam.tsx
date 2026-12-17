@@ -1,9 +1,3 @@
-/**
- * JAM WAKTU NYATA di bagian atas halaman.
- * Zona waktu mengikuti perangkat pengguna: di Indonesia otomatis WIB / WITA / WIT,
- * di negara lain memakai nama zona setempat (mis. "Waktu Standar Jepang", GMT+9).
- * Klik untuk melihat tanggal lengkap dan perbandingan WIB · WITA · WIT.
- */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Clock, Globe } from 'lucide-react';
@@ -14,7 +8,6 @@ const ZONA_INDONESIA = [
   { kode: 'WITA', tz: 'Asia/Makassar', wilayah: 'Bali, NTB, NTT, Kalimantan Selatan–Utara, Sulawesi' },
   { kode: 'WIT', tz: 'Asia/Jayapura', wilayah: 'Maluku, Papua' },
 ];
-/** Zona IANA lain yang juga berada di Indonesia */
 const ALIAS_INDONESIA: Record<string, string> = { 'Asia/Pontianak': 'WIB', 'Asia/Jakarta': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Ujung_Pandang': 'WITA', 'Asia/Jayapura': 'WIT' };
 
 const bagian = (d: Date, tz: string, opsi: Intl.DateTimeFormatOptions) =>
@@ -33,7 +26,6 @@ function infoZona(tz: string, d: Date) {
   };
 }
 
-/** Waktu sekarang, diperbarui tepat setiap pergantian detik */
 function useSekarang() {
   const [sekarang, setSekarang] = useState(() => new Date());
   useEffect(() => {

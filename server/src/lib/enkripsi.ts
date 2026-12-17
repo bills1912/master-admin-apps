@@ -1,4 +1,3 @@
-/** Enkripsi AES-256-GCM untuk rahasia sambungan aplikasi (MASTER_API_SECRET tiap aplikasi). */
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 
@@ -6,7 +5,6 @@ function kunci(): Buffer {
   const k = config.kunciEnkripsi;
   if (/^[0-9a-f]{64}$/i.test(k)) return Buffer.from(k, 'hex');
   if (config.isProd) throw new Error('KUNCI_ENKRIPSI belum diatur (64 karakter hex).');
-  // hanya untuk pengembangan lokal
   return crypto.createHash('sha256').update('kunci-pengembangan-lokal-jangan-dipakai').digest();
 }
 
@@ -25,5 +23,4 @@ export function dekripsi(simpanan: string): string {
   return Buffer.concat([d.update(Buffer.from(isi, 'base64url')), d.final()]).toString('utf8');
 }
 
-/** Sidik pendek untuk ditampilkan (tidak membocorkan rahasia). */
 export const sidik = (teks: string) => crypto.createHash('sha256').update(teks).digest('hex').slice(0, 8);

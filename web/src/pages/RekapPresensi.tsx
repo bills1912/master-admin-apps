@@ -1,8 +1,3 @@
-/**
- * Tab "Rekap presensi" untuk aplikasi Presensi Outsourcing (fitur 'rekap-presensi').
- * Bulanan per petugas, harian semua petugas, dan detail per petugas (laporan + foto seluruh badan).
- * Foto diambil lewat server Master Admin (permintaan bertanda), tidak langsung dari aplikasi.
- */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
@@ -23,7 +18,6 @@ interface Presensi {
   manual?: { namaAlasan: string; disetujuiOleh: string | null } | null; diaturOleh?: string | null;
   shift?: 'pagi' | 'malam' | null; pulangBesok?: boolean;
 }
-/** 45 → "45 menit", 60 → "1 jam", 762 → "12 jam 42 menit" */
 const jam = (iso: string | null) => (iso ? iso.slice(11, 16) : '—');
 const tglPanjang = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
 const kodeBulan = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -76,7 +70,6 @@ function Foto({ a, p, jenis }: { a: Aplikasi; p: Presensi; jenis: 'datang' | 'pu
   );
 }
 
-/** Atur jam datang & pulang seorang petugas pada satu tanggal (membuat presensi bila belum ada). */
 function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTanggal = false, label = 'Atur jam' }:
   { a: Aplikasi; penggunaId: number; nama: string; tanggal?: string; datang?: string | null; pulang?: string | null; pilihTanggal?: boolean; label?: string }) {
   const [buka, setBuka] = useState(false);
@@ -94,7 +87,7 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
     onError: (e: Error) => beri(e.message, 'galat'),
   });
   const salah = !tgl || !jd || (jp !== '' && jp === jd);
-  const besok = jp !== '' && jp < jd; // shift malam: pulang keesokan harinya
+  const besok = jp !== '' && jp < jd;
   return (
     <>
       <Tombol kecil varian="kedua" ikon={<Clock className="size-4" />}
@@ -121,7 +114,6 @@ function TombolAturJam({ a, penggunaId, nama, tanggal, datang, pulang, pilihTang
   );
 }
 
-/** Tombol reset presensi (uji coba / koreksi). Tanpa penggunaId = semua petugas pada tanggal itu. */
 function TombolReset({ a, tanggal, penggunaId, nama, adaPulang = true, kecil = true, label = 'Reset' }:
   { a: Aplikasi; tanggal: string; penggunaId?: number; nama: string; adaPulang?: boolean; kecil?: boolean; label?: string }) {
   const [buka, setBuka] = useState(false);

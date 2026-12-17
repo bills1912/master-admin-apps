@@ -1,7 +1,3 @@
-/**
- * Lapisan keamanan umum: header keamanan, anti-bot/crawler, pembatas laju,
- * dan pemeriksaan asal permintaan (anti-spoofing / CSRF lintas situs).
- */
 import type { Request, Response, NextFunction, Express } from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -11,7 +7,7 @@ const BOT_UA = /(bot|crawl|spider|slurp|scrapy|python-requests|python-urllib|aio
 
 export function pasangKeamanan(app: Express) {
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // Railway berada di belakang 1 proxy
+  app.set('trust proxy', 1);
 
   app.use(helmet({
     contentSecurityPolicy: {
@@ -21,7 +17,6 @@ export function pasangKeamanan(app: Express) {
         'script-src': ["'self'", 'https://challenges.cloudflare.com'],
         'frame-src': ['https://challenges.cloudflare.com'],
         'connect-src': ["'self'", 'https://challenges.cloudflare.com'],
-        // ubin peta untuk pemilih titik (Google Hybrid/Satelit & OpenStreetMap)
         'img-src': ["'self'", 'data:', 'https://mt0.google.com', 'https://mt1.google.com', 'https://mt2.google.com', 'https://mt3.google.com', 'https://tile.openstreetmap.org'],
         'style-src': ["'self'", "'unsafe-inline'"],
         'font-src': ["'self'", 'data:'],
@@ -45,7 +40,6 @@ export function pasangKeamanan(app: Express) {
 
   app.get('/robots.txt', (_req, res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
 
-  // Tolak bot, crawler, dan alat otomatis pada API
   app.use('/api', (req, res, next) => {
     if (req.path === '/health') return next();
     const ua = req.get('user-agent') || '';
@@ -53,16 +47,13 @@ export function pasangKeamanan(app: Express) {
     next();
   });
 
-  // Tolak permintaan pengubah data yang datang dari situs lain (anti CSRF/spoofing)
   app.use('/api', cekAsal);
 
-  // Batas laju umum untuk API
   app.use('/api', rateLimit({
     windowMs: 60_000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { pesan: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.' },
   }));
 
-  // API tidak boleh disimpan di cache peramban/proxy
   app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 }
 

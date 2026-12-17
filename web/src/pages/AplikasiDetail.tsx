@@ -1,9 +1,3 @@
-/**
- * HALAMAN SATU APLIKASI — pusat pengaturan yang menggantikan konsol Master di tiap aplikasi.
- * Tab yang tampil mengikuti fitur yang diumumkan aplikasi lewat /api/master/info (`fitur`, `multiSatker`),
- * jadi aplikasi baru cukup mengumumkan fiturnya tanpa mengubah halaman ini.
- * Semua bagian dibuat nyaman di HP: tab bisa digeser, tabel berubah menjadi kartu di layar kecil.
- */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +39,6 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   sambungan: { label: 'Sambungan', ikon: <Link2 className="size-4" /> },
 };
 
-/** Nama perangkat singkat dari user-agent (mis. "Chrome · Android") */
 function perangkat(ua?: string | null) {
   const u = ua ?? '';
   if (!u) return '—';
@@ -57,7 +50,6 @@ function perangkat(ua?: string | null) {
   return os ? `${b} · ${os}` : b;
 }
 
-/* ===================== Kerangka halaman ===================== */
 export function DetailAplikasi() {
   const { id } = useParams();
   const qc = useQueryClient();
@@ -101,7 +93,6 @@ export function DetailAplikasi() {
         </>} />
       {a.status === 'galat' && <div className="mb-5 rounded-2xl bg-bata-muda px-4 py-3 text-sm text-bata">{a.pesanStatus}</div>}
 
-      {/* tab bisa digeser di layar kecil */}
       <div className="-mx-4 mb-5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" style={{ scrollbarWidth: 'none' }}>
         <div className="flex w-max gap-1 rounded-2xl border border-garis bg-white p-1 text-sm font-semibold">
           {tabs.map((k) => (
@@ -138,7 +129,6 @@ export function DetailAplikasi() {
   );
 }
 
-/** Tombol login sekali klik. Tanpa penggunaId → aplikasi memilih admin aktif pertama. */
 export function TombolBuka({ a, satkerId = null, penggunaId = null, disabled, children, kecil, varian }:
   { a: Aplikasi; satkerId?: number | null; penggunaId?: number | string | null; disabled?: boolean; children: ReactNode; kecil?: boolean; varian?: 'utama' | 'kedua' | 'hantu' }) {
   const { beri } = useNotif();
@@ -151,8 +141,6 @@ export function TombolBuka({ a, satkerId = null, penggunaId = null, disabled, ch
     }}>{children}</Tombol>;
 }
 
-/* ===================== Komponen kecil ===================== */
-/** Tabel di layar lebar, kartu bertumpuk di HP. */
 function DaftarResponsif<T>({ baris, kunci, kolom, kosong = 'Belum ada data.', aksi }: {
   baris: T[]; kunci: (t: T) => string | number; kosong?: string;
   kolom: { judul: string; isi: (t: T) => ReactNode; kelas?: string; utama?: boolean }[]; aksi?: (t: T) => ReactNode;
@@ -221,14 +209,12 @@ function JendelaRahasia({ data, tutup }: { data: { judul: string; nilai: string;
   );
 }
 
-/* ===================== Ringkasan ===================== */
 function TabRingkasan({ a, pindah }: { a: Aplikasi; pindah: (t: Tab) => void }) {
   const multi = pakaiSatker(a);
   const satker = useQuery({ queryKey: ['satker', a.id], enabled: multi, queryFn: () => api<SatkerApp[]>(`/aplikasi/${a.id}/satker`) });
   const stat = useQuery({ queryKey: ['statistik', a.id], enabled: !multi && punya(a, 'statistik'), queryFn: () => api<{ kartu: Angka[] }>(`/aplikasi/${a.id}/statistik`) });
   const log = useQuery({ queryKey: ['log-masuk', a.id, 0], enabled: punya(a, 'log-masuk'), queryFn: () => api<LogMasukApp[]>(`/aplikasi/${a.id}/log-masuk`) });
 
-  // jumlahkan angka per label dari semua satker
   const kartu: Angka[] = useMemo(() => {
     if (!multi) return stat.data?.kartu ?? [];
     const s = satker.data ?? [];
@@ -281,7 +267,6 @@ function TabRingkasan({ a, pindah }: { a: Aplikasi; pindah: (t: Tab) => void }) 
   );
 }
 
-/* ===================== Pantauan (trafik, penggunaan, kesehatan fitur) ===================== */
 const WARNA_STATUS: Record<string, 'hijau' | 'emas' | 'merah' | 'abu'> = { sehat: 'hijau', baik: 'hijau', lambat: 'emas', bermasalah: 'merah', gangguan: 'merah', sepi: 'abu' };
 const NAMA_STATUS: Record<string, string> = { sehat: 'Sehat', baik: 'Baik', lambat: 'Lambat', bermasalah: 'Bermasalah', gangguan: 'Gangguan', sepi: 'Sepi' };
 
@@ -412,7 +397,6 @@ function TabPantauan({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Satker ===================== */
 function TabSatker({ a }: { a: Aplikasi }) {
   const qc = useQueryClient();
   const { beri, tanya } = useNotif();
@@ -501,7 +485,6 @@ function KartuSatker({ a, s, i, alihAktif, pengguna, ubah, keluarkan }: { a: Apl
   );
 }
 
-/* ===================== Pengguna (satker atau tanpa satker) ===================== */
 function PanelPengguna({ a, satker, tutup }: { a: Aplikasi; satker: SatkerApp | null; tutup: () => void }) {
   return (
     <AnimatePresence>
@@ -533,7 +516,6 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
   const [baru, setBaru] = useState({ nama: '', username: '', peran: peran[0]?.kode ?? 'admin', tugas: 'kebersihan' });
   const [rahasia, setRahasia] = useState<{ judul: string; nilai: string; ket: string } | null>(null);
   const viaUndangan = a.info?.caraBuatPengguna === 'undangan';
-  // Aplikasi desktop (mis. KipApp Agent): "pengguna" = instalasi di laptop; tidak dibuat dari sini, tanpa password/peran
   const tanpaAkun = a.info?.caraBuatPengguna === 'tidak';
   const akun = a.info?.isianAkun;
   const sso = punya(a, 'sso-pengguna');
@@ -660,7 +642,6 @@ function IsiPengguna({ a, satker }: { a: Aplikasi; satker: SatkerApp | null }) {
   );
 }
 
-/** Ubah data pengguna: nama & peran untuk semua aplikasi; username & jabatan bila aplikasi mendukung ('ubah-data-pengguna'). */
 function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; satker: SatkerApp | null; u: PenggunaApp | null; tutup: () => void; selesai: () => void }) {
   const { beri } = useNotif();
   const peran = a.info?.peran ?? [];
@@ -712,7 +693,6 @@ function JendelaUbahPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; sa
   );
 }
 
-/** Hapus akun permanen. Wajib mengetik ulang username/email agar tidak terhapus tanpa sengaja. */
 function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; satker: SatkerApp | null; u: PenggunaApp | null; tutup: () => void; selesai: () => void }) {
   const { beri } = useNotif();
   const [ketik, setKetik] = useState('');
@@ -748,7 +728,6 @@ function JendelaHapusPengguna({ a, satker, u, tutup, selesai }: { a: Aplikasi; s
   );
 }
 
-/* ===================== Sesi aktif ===================== */
 function TabSesi({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri, tanya } = useNotif();
   const [satker, setSatker] = useState(0);
@@ -777,7 +756,6 @@ function TabSesi({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Catatan masuk ===================== */
 function TabLogMasuk({ a }: { a: Aplikasi }) {
   const [satker, setSatker] = useState(0);
   const [gagal, setGagal] = useState(false);
@@ -801,7 +779,6 @@ function TabLogMasuk({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Riwayat ===================== */
 function TabRiwayat({ a }: { a: Aplikasi }) {
   const [satker, setSatker] = useState(0);
   const q = useQuery({ queryKey: ['riwayat-app', a.id, satker], queryFn: () => api<any[]>(`/aplikasi/${a.id}/riwayat${satker ? `?satker=${satker}` : ''}`) });
@@ -821,9 +798,6 @@ function TabRiwayat({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Pengaturan (formulir dari skema aplikasi) ===================== */
-/* ===================== Kendali fitur ===================== */
-/** Urutan berlaku (paling khusus menang): pengguna › satker + peran › satker › peran › semua. Bila seimbang, "nonaktif" menang. */
 function TabFitur({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['kendali-fitur', a.id], queryFn: () => api<KendaliFitur>(`/aplikasi/${a.id}/kendali-fitur`) });
@@ -1064,7 +1038,6 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Integrasi Auto POK (Seemitra Lite) ===================== */
 const OPSI_IZIN = [
   { nilai: 'baca' as const, label: 'Baca saja', keterangan: 'Membaca POK berlaku (MAK, volume, satuan, jumlah) & melaporkan pemakaian' },
   { nilai: 'unggah' as const, label: 'Baca + unggah draf', keterangan: 'Boleh mengunggah PDF POK sebagai draf (PPK tetap menetapkan di Auto POK)' },
@@ -1160,7 +1133,6 @@ function TabIntegrasiPok({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Kunci integrasi (Auto POK) ===================== */
 function TabKunci({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri, tanya } = useNotif();
   const q = useQuery({ queryKey: ['kunci', a.id], queryFn: () => api<KunciApp[]>(`/aplikasi/${a.id}/kunci-integrasi`) });
@@ -1202,7 +1174,6 @@ function TabKunci({ a }: { a: Aplikasi }) {
   );
 }
 
-/* ===================== Sambungan ===================== */
 function TabSambungan({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri, tanya } = useNotif(); const nav = useNavigate();
   const [f, setF] = useState({ nama: a.nama, url: a.url, rahasia: '', warna: a.warna });
@@ -1252,7 +1223,6 @@ function TabSambungan({ a }: { a: Aplikasi }) {
   );
 }
 
-/** Jendela pilih satker sebelum login sekali klik (dipakai Beranda untuk aplikasi bersatker). */
 export function JendelaBukaSatker({ a, tutup }: { a: Aplikasi | null; tutup: () => void }) {
   const [cari, setCari] = useState('');
   const q = useQuery({ queryKey: ['satker', a?.id], enabled: !!a, queryFn: () => api<SatkerApp[]>(`/aplikasi/${a!.id}/satker`) });

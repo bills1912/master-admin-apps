@@ -1,7 +1,3 @@
-/**
- * Ekspor laporan presensi lengkap ke Excel (.xlsx): jam datang & pulang, titik lokasi (dengan tautan Google Maps),
- * laporan kegiatan harian, sumber data, dan ringkasan per petugas. Berkas dibuat di peramban (exceljs dimuat saat dipakai).
- */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileSpreadsheet } from 'lucide-react';
@@ -41,9 +37,8 @@ const WARNA_STATUS: [RegExp, string][] = [
 ];
 
 type Gambar = { buf: ArrayBuffer; w: number; h: number };
-const KOTAK = { w: 90, h: 120 }; // ukuran foto di sel (px)
+const KOTAK = { w: 90, h: 120 };
 
-/** Ambil foto lewat Master Admin, perkecil di peramban (agar berkas Excel tidak membengkak). */
 async function ambilGambar(url: string): Promise<Gambar | null> {
   try {
     const r = await fetch(url, { credentials: 'same-origin' });
@@ -63,7 +58,6 @@ async function ambilGambar(url: string): Promise<Gambar | null> {
   } catch { return null; }
 }
 
-/** Jalankan tugas dengan paralel terbatas. */
 async function paralel<T>(tugas: (() => Promise<T>)[], n: number, maju: (selesai: number) => void): Promise<T[]> {
   const hasil: T[] = new Array(tugas.length); let i = 0, selesai = 0;
   await Promise.all(Array.from({ length: Math.min(n, tugas.length) }, async () => {
@@ -102,7 +96,6 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
     await lembarBulananBergambar(wb, d, namaApp, opsi, { kepala, gayaJudulKolom, peta: peta2, periode });
   }
 
-  // ---- Lembar 1: laporan harian (tanpa foto)
   const ws = wb.addWorksheet(opsi.foto ? 'Semua baris (tanpa foto)' : 'Laporan harian', { views: [{ state: 'frozen', ySplit: 4, xSplit: 2 }] });
   ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' };
   const kol: { h: string; w: number }[] = [
@@ -130,7 +123,6 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   }
   ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + d.baris.length, column: kol.length } };
 
-  // ---- Lembar 2: ringkasan per petugas
   const wr = wb.addWorksheet('Ringkasan per petugas', { views: [{ state: 'frozen', ySplit: 4 }] });
   const kr = ['Nama', 'Username', 'Jabatan', 'Hari hadir', 'Tanpa presensi pulang', 'Izin/sakit/kemalangan/cuti', 'Tanpa presensi', 'Total jam kerja'];
   kepala(wr, `Ringkasan Presensi — ${namaApp}`, kr.length);
@@ -138,7 +130,6 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   wr.getRow(4).values = kr; gayaJudulKolom(wr.getRow(4));
   for (const s of d.ringkasan) wr.addRow([s.nama, s.username, s.jabatan, s.hadir, s.tanpaPulang, s.tidakHadir, s.tanpaKeterangan, s.jamKerja]);
 
-  // ---- Lembar 3: keterangan
   const wk = wb.addWorksheet('Keterangan');
   wk.columns = [{ width: 26 }, { width: 90 }];
   const ket: [string, string][] = [
@@ -154,7 +145,6 @@ export async function buatExcel(d: Hasil, namaApp: string, opsi: { foto?: boolea
   ];
   ket.forEach(([a, b]) => { const r = wk.addRow([a, b]); r.getCell(1).font = { bold: true }; r.alignment = { wrapText: true, vertical: 'top' }; });
   for (const w of [ws, wr, wk]) w.properties.tabColor = { argb: HIJAU };
-
 
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -249,11 +239,9 @@ type Alat = {
   periode: string;
 };
 
-/** Satu lembar per bulan: tabel ke bawah dengan foto datang, foto pulang, dan foto bukti di dalam sel. */
 async function lembarBulananBergambar(wb: import('exceljs').Workbook, d: Hasil, namaApp: string,
   opsi: { aplikasiId?: number; maju?: (teks: string) => void }, alat: Alat) {
   const dasar = `/api/aplikasi/${opsi.aplikasiId}`;
-  // kumpulkan semua foto yang perlu diambil
   type Tgs = { kunci: string; url: string };
   const tgs: Tgs[] = [];
   d.baris.forEach((b, i) => {
@@ -287,7 +275,6 @@ async function lembarBulananBergambar(wb: import('exceljs').Workbook, d: Hasil, 
     const [y, m] = bulan.split('-').map(Number);
     const ws = wb.addWorksheet(`${BULAN[m - 1]} ${y}`, { views: [{ state: 'frozen', ySplit: 4, xSplit: 2 }] });
     ws.properties.tabColor = { argb: 'FF2B6CB0' };
-    // siap cetak: A4 landscape, selebar satu halaman, judul kolom diulang tiap halaman
     ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4',
       margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
     alat.kepala(ws, `Laporan Presensi ${BULAN[m - 1]} ${y} — ${namaApp}`, kol.length);

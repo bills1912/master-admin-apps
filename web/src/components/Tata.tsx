@@ -23,7 +23,6 @@ const MENU = [
   { ke: '/panduan', label: 'Panduan', ikon: BookOpen },
 ];
 
-/** Teks yang hilang dengan halus saat menu samping diciutkan */
 function Teks({ ciut, children, className }: { ciut?: boolean; children: React.ReactNode; className?: string }) {
   return (
     <AnimatePresence initial={false}>
@@ -35,7 +34,6 @@ function Teks({ ciut, children, className }: { ciut?: boolean; children: React.R
   );
 }
 
-/** Keterangan kecil yang muncul di sebelah ikon saat menu diciutkan */
 function Tip({ teks, aktif, children }: { teks: string; aktif: boolean; children: React.ReactNode }) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -74,7 +72,6 @@ function Navigasi({ tutup, ciut, alihCiut }: { tutup?: () => void; ciut?: boolea
         </Teks>
         {tutup && <button onClick={tutup} className="rounded-lg p-2 text-kertas/70 hover:bg-kertas/10" aria-label="Tutup menu"><X className="size-5" /></button>}
       </div>
-      {/* Menu utama, tombol ciut dan kartu akun tetap di tempat; hanya daftar aplikasi terhubung yang bergulir */}
       <nav className="flex min-h-0 flex-1 flex-col px-3">
         <div className="shrink-0 space-y-1">
         {MENU.map((m) => (
@@ -147,8 +144,6 @@ export default function Tata() {
   useKunciGulir(buka);
   const [ciut, setCiut] = useState(bacaCiut);
   const loc = useLocation();
-  // Laci menu HP selalu tertutup saat halaman berganti (termasuk tombol Kembali browser),
-  // saat layar melebar ke ukuran desktop, atau saat Escape ditekan — agar gulir tidak tertinggal terkunci.
   useEffect(() => { setBuka(false); }, [loc.pathname]);
   useEffect(() => {
     if (!buka) return;
@@ -158,11 +153,9 @@ export default function Tata() {
     cek(); lebar.addEventListener('change', cek); window.addEventListener('keydown', esc);
     return () => { lebar.removeEventListener('change', cek); window.removeEventListener('keydown', esc); };
   }, [buka]);
-  const alihCiut = () => setCiut((c) => { try { localStorage.setItem(KUNCI_CIUT, c ? '0' : '1'); } catch { /* abaikan */ } return !c; });
+  const alihCiut = () => setCiut((c) => { try { localStorage.setItem(KUNCI_CIUT, c ? '0' : '1'); } catch {  } return !c; });
   return (
     <div className="min-h-svh lg:flex">
-      {/* Menu samping desktop dibuat `fixed` (bukan sticky) dengan pengganjal selebar menu: saat jendela terbuka,
-          body dikunci `position: fixed; top: -gulir` sehingga elemen sticky ikut terangkat dan terpotong di bawah. */}
       <motion.div aria-hidden initial={false} animate={{ width: ciut ? 76 : 264 }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}
         className="hidden shrink-0 lg:block" />
       <motion.aside initial={false} animate={{ width: ciut ? 76 : 264 }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}
@@ -185,7 +178,6 @@ export default function Tata() {
         )}
       </AnimatePresence>
       <main className="min-w-0 flex-1 tekstur">
-        {/* Animasi masuk halaman memakai CSS: selalu selesai, tidak menunggu halaman sebelumnya (mencegah halaman kosong) */}
         <div className="mx-auto hidden max-w-[1400px] justify-end px-8 pt-5 lg:flex no-print"><Jam /></div>
         <div key={loc.pathname} className="animate-halaman mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8 lg:pt-3">
           <Pengaman kunci={loc.pathname}><Outlet /></Pengaman>

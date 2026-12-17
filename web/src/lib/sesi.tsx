@@ -34,11 +34,10 @@ export function PenyediaSesi({ children }: { children: ReactNode }) {
   const masuk = (u: Akun, csrf: string) => { setCsrf(csrf); setUser(u); setPesanKeluar(''); aktifTerakhir.current = Date.now(); segarkan(); };
 
   const keluar = useCallback(async (pesan = '') => {
-    try { await api('/auth/logout', { method: 'POST' }); } catch { /* abaikan */ }
+    try { await api('/auth/logout', { method: 'POST' }); } catch {  }
     setCsrf(''); setUser(null); setPesanKeluar(pesan); qc.clear();
   }, [qc]);
 
-  // Sesi habis dari server
   useEffect(() => {
     const h = () => { setUser(null); setCsrf(''); qc.clear(); setPesanKeluar('Sesi Anda telah berakhir. Silakan masuk kembali.'); };
     const g = () => segarkan();
@@ -46,7 +45,6 @@ export function PenyediaSesi({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener('sesi-habis', h); window.removeEventListener('wajib-ganti', g); };
   }, [qc, segarkan]);
 
-  // Keluar otomatis bila tidak ada aktivitas (melindungi data bila komputer ditinggal)
   useEffect(() => {
     if (!user) return;
     const catat = () => { aktifTerakhir.current = Date.now(); };
@@ -55,7 +53,6 @@ export function PenyediaSesi({ children }: { children: ReactNode }) {
     const t = setInterval(() => {
       if (Date.now() - aktifTerakhir.current > idleMenit * 60_000) keluar('Anda otomatis keluar karena tidak ada aktivitas.');
     }, 20_000);
-    // jaga sesi server tetap hidup selama pengguna aktif
     const p = setInterval(() => { if (Date.now() - aktifTerakhir.current < 5 * 60_000) api('/auth/me').catch(() => {}); }, 4 * 60_000);
     return () => { ev.forEach((e) => window.removeEventListener(e, catat)); clearInterval(t); clearInterval(p); };
   }, [user, idleMenit, keluar]);

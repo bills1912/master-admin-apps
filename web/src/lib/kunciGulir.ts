@@ -1,15 +1,5 @@
 import { useEffect } from 'react';
 
-/**
- * Kunci gulir halaman selama menu samping (laci) atau jendela terbuka.
- *
- * Tanpa ini, di browser HP (Chrome/Safari) jari yang menggeser menu ikut menggulir halaman
- * di belakangnya. Bilah alamat browser lalu menciut/muncul, tinggi layar berubah, dan bagian
- * bawah menu tampak "terangkat" (isi halaman terlihat di bawahnya).
- * Dengan body dibuat `position: fixed` (dan posisi gulir dipulihkan saat ditutup), halaman diam,
- * bilah alamat tidak berubah, dan menu tetap menempel sampai bawah layar.
- * Mendukung beberapa lapis sekaligus (mis. jendela di atas laci).
- */
 let lapis = 0;
 let simpan: { y: number; gaya: string; htmlOverflow: string } | null = null;
 

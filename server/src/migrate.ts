@@ -1,4 +1,3 @@
-/** Struktur database Master Admin. Dijalankan otomatis setiap aplikasi menyala, aman diulang. */
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { pool, one } from './db.js';
@@ -86,7 +85,6 @@ export async function migrate() {
   await resetDarurat();
 }
 
-/** Reset darurat lewat RESET_ADMIN_PASSWORD: sekali untuk tiap nilai, membuka kunci & mematikan 2FA akun master pertama. */
 async function resetDarurat() {
   const pw = config.resetAdminPassword;
   if (!pw) return;

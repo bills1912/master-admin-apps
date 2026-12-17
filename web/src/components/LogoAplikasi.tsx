@@ -1,8 +1,3 @@
-/**
- * Logo asli aplikasi (diambil Master Admin dari server aplikasinya lewat /api/aplikasi/:id/logo).
- * Bila aplikasi tidak punya logo, tampil huruf awal di kotak berwarna pilihan.
- * `status` = titik kecil penanda sambungan (hijau normal, merah bermasalah).
- */
 import { useEffect, useState } from 'react';
 import type { Aplikasi } from '../lib/api';
 import { cx } from './ui';
@@ -16,7 +11,6 @@ export function LogoAplikasi({ a, ukuran = 40, status, gelap, className }: { a: 
       {gagal ? (
         <span className="grid size-full place-items-center font-display font-bold text-white" style={{ background: a.warna, borderRadius: sudut, fontSize: ukuran * 0.45 }}>{a.nama.slice(0, 1).toUpperCase()}</span>
       ) : (
-        // di latar gelap (sidebar) logo diberi alas terang tipis agar logo berwarna gelap tetap terlihat
         <span className={cx('grid size-full place-items-center overflow-hidden', gelap && 'bg-kertas/95 p-[2px]')} style={{ borderRadius: sudut + (gelap ? 1 : 0) }}>
           <img src={`/api/aplikasi/${a.id}/logo?v=${encodeURIComponent(a.sidik)}`} alt="" draggable={false} onError={() => setGagal(true)}
             className="size-full object-contain" style={{ borderRadius: gelap ? sudut - 1 : sudut }} />

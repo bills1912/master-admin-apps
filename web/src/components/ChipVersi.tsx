@@ -4,10 +4,6 @@ import { cx } from './ui';
 import { VERSI } from '../versi';
 import type { Aplikasi } from '../lib/api';
 
-/**
- * Chip nomor versi. Tanpa `versi` → versi Master Admin sendiri (dari package.json saat build).
- * Masuk dengan pegas, berkilau pelan sesekali; `baru` = versi berubah sejak terakhir dilihat (titik berdenyut + label "Baru").
- */
 export function ChipVersi({ versi = VERSI, komit, gelap, baru, className }: { versi?: string; komit?: string | null; gelap?: boolean; baru?: boolean; className?: string }) {
   return (
     <motion.span
@@ -31,10 +27,6 @@ export function ChipVersi({ versi = VERSI, komit, gelap, baru, className }: { ve
 const KUNCI = 'ma-versi-dilihat';
 const bacaDilihat = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KUNCI) ?? '{}'); } catch { return {}; } };
 
-/**
- * Chip versi aplikasi yang terhubung (dari /api/master/info aplikasi itu).
- * Versi yang berubah sejak terakhir dilihat di browser ini diberi tanda "Baru" selama 12 detik (langsung dicatat sebagai sudah dilihat).
- */
 export function ChipVersiAplikasi({ a, className }: { a: Aplikasi; className?: string }) {
   const versi = a.info?.versi;
   const [baru, setBaru] = useState(false);
@@ -43,8 +35,8 @@ export function ChipVersiAplikasi({ a, className }: { a: Aplikasi; className?: s
     const dilihat = bacaDilihat();
     const lama = dilihat[a.id];
     if (lama === versi) return;
-    try { localStorage.setItem(KUNCI, JSON.stringify({ ...dilihat, [a.id]: versi })); } catch { /* penyimpanan browser tidak tersedia */ }
-    if (!lama) return; // pertama kali tersambung tidak dianggap "baru"
+    try { localStorage.setItem(KUNCI, JSON.stringify({ ...dilihat, [a.id]: versi })); } catch {  }
+    if (!lama) return;
     setBaru(true);
     const t = setTimeout(() => setBaru(false), 12000);
     return () => clearTimeout(t);
