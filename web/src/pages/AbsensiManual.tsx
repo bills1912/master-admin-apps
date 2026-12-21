@@ -11,7 +11,7 @@ const waktu = (iso: string | null) => (iso ? `${tglPanjang(iso.slice(0, 10))} ${
 
 type Status = 'menunggu' | 'disetujui' | 'ditolak';
 interface Manual {
-  id: number; tanggal: string; hari: string; jamDatang: string; jamPulang: string; alasan: 'dinas' | 'error' | 'lainnya'; namaAlasan: string;
+  id: number; tanggal: string; hari: string; jamDatang: string | null; jamPulang: string | null; alasan: 'dinas' | 'error' | 'lainnya'; namaAlasan: string;
   deskripsi: string; bukti: { tipe: 'gambar' | 'pdf'; galeri: boolean }; status: Status; namaStatus: string;
   diputusOleh: string | null; diputusPada: string | null; catatanPutusan: string | null; dibuat: string;
   pengguna?: { id: number; nama: string; username: string; jabatan: string };
@@ -41,6 +41,8 @@ function Bukti({ a, m }: { a: Aplikasi; m: Manual }) {
     </>
   );
 }
+
+const teksJam = (j: string | null) => j ?? 'Sesuai aplikasi';
 
 export function TabAbsensiManual({ a }: { a: Aplikasi }) {
   const [status, setStatus] = useState<Status>('menunggu');
@@ -89,7 +91,7 @@ export function TabAbsensiManual({ a }: { a: Aplikasi }) {
                   <div className="mt-3 flex gap-4">
                     <Bukti a={a} m={m} />
                     <div className="min-w-0 flex-1">
-                      <div className="font-display text-xl font-semibold angka">{m.jamDatang} – {m.jamPulang}</div>
+                      <div className="font-display text-xl font-semibold angka">{teksJam(m.jamDatang)} – {teksJam(m.jamPulang)}</div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <Lencana warna={WARNA_ALASAN[m.alasan]}>{m.namaAlasan}</Lencana>
                         {m.bukti.galeri && <Lencana warna="merah">Foto dari galeri</Lencana>}
@@ -117,7 +119,7 @@ export function TabAbsensiManual({ a }: { a: Aplikasi }) {
         )}
 
       <Jendela buka={!!tolak} tutup={() => setTolak(null)} judul="Tolak absensi manual?" lebar="max-w-md">
-        {tolak && <p className="text-sm text-tinta-2">{tolak.pengguna?.nama} · {tglPanjang(tolak.tanggal)} · {tolak.jamDatang}–{tolak.jamPulang}</p>}
+        {tolak && <p className="text-sm text-tinta-2">{tolak.pengguna?.nama} · {tglPanjang(tolak.tanggal)} · {teksJam(tolak.jamDatang)}–{teksJam(tolak.jamPulang)}</p>}
         <label className="mt-4 block">
           <span className="mb-1.5 block text-[13px] font-semibold">Alasan penolakan (dibaca petugas)</span>
           <textarea value={catatan} onChange={(e) => setCatatan(e.target.value)} rows={3} maxLength={500} autoFocus
