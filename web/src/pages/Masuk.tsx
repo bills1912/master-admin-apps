@@ -134,7 +134,7 @@ export default function Masuk() {
     const render = () => {
       if (!tsRef.current || !window.turnstile) return;
       if (tsWidget.current) window.turnstile.remove(tsWidget.current);
-      tsWidget.current = window.turnstile.render(tsRef.current, { sitekey: captcha.siteKey, theme: 'light', language: 'id', callback: (t: string) => setTsToken(t), 'expired-callback': () => setTsToken('') });
+      tsWidget.current = window.turnstile.render(tsRef.current, { sitekey: captcha.siteKey, theme: 'light', language: 'id', size: 'flexible', callback: (t: string) => setTsToken(t), 'expired-callback': () => setTsToken('') });
     };
     if (window.turnstile) { render(); return; }
     const s = document.createElement('script');
@@ -210,7 +210,7 @@ export default function Masuk() {
                   </label>
                   <div>
                     <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold"><ShieldCheck className="size-4 text-hutan" /> Verifikasi bukan robot</span>
-                    {captcha?.mode === 'turnstile' ? <div ref={tsRef} className="min-h-[65px]" /> : (
+                    {captcha?.mode === 'turnstile' ? <div ref={tsRef} className="flex min-h-[65px] w-full justify-center [&>div]:w-full" /> : (
                       <div className="flex items-center gap-2">
                         <div className="relative h-14 w-[170px] shrink-0 overflow-hidden rounded-xl border border-garis bg-[#f4f1ea]">
                           {captcha?.mode === 'gambar' ? <img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(captcha.svg)} alt="Kode CAPTCHA" className="h-full w-full select-none" draggable={false} />
