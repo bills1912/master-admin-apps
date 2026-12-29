@@ -31,8 +31,9 @@ tiruan.use((req, res, next) => {
 });
 let alamatResmi: string | undefined;
 tiruan.get('/api/master/info', (_q, r) => r.json({ alamat: alamatResmi, aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo'] }));
-tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, pengajak: 20 }, kode: [], paket: [], periode: [], pengajak: [] }));
+tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, awal: 10, tahap: 5, batas: 100 }, hadiah: [], kode: [], paket: [], periode: [], pengajak: [] }));
 tiruan.post('/api/master/kode', (_q, r) => r.json({ kode: ['1BLN-ABCDE'] }));
+tiruan.patch('/api/master/hadiah/:id', (_q, r) => r.json({ ok: true }));
 tiruan.patch('/api/master/kode/:kode', (_q, r) => r.json({ ok: true }));
 tiruan.get('/api/master/satker', (_q, r) => r.json([{ id: 1, kode: '673517', kodeBps: '1220', nama: 'Satker Uji', aktif: true, jumlahPengguna: 2 }]));
 tiruan.post('/api/master/satker', (_q, r) => r.json({ id: 2 }));
@@ -111,6 +112,11 @@ test('kode promo diteruskan ke aplikasi dan tercatat', async () => {
   assert.deepEqual(diterima.at(-1)?.body.daftar[0].periode, ['1']);
   await a.patch(`${url}/AWALTAHUN`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(200);
   assert.deepEqual(diterima.at(-1), { method: 'PATCH', path: '/api/master/kode/AWALTAHUN', body: { aktif: false } });
+  const cash = `/api/aplikasi/${id}/cash-referral`;
+  await a.patch(`${cash}/3`).set('X-CSRF-Token', csrf).send({ status: 'dibayar' }).expect(200);
+  assert.deepEqual(diterima.at(-1), { method: 'PATCH', path: '/api/master/hadiah/3', body: { status: 'dibayar' } });
+  await a.patch(`${cash}/3`).set('X-CSRF-Token', csrf).send({ status: 'lunas' }).expect(400);
+  await a.patch(`${cash}/abc`).set('X-CSRF-Token', csrf).send({ status: 'dibayar' }).expect(400);
   await a.patch(`${url}/..%2Finfo`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(400);
   assert.ok((await a.get('/api/riwayat')).body.baris.some((b: any) => b.aksi === 'buat_kode_promo'));
   await ag().get(url).expect(401);

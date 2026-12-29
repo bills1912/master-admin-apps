@@ -87,7 +87,8 @@ export interface PengecualianFitur { satkerId?: number | null; peran?: string | 
 export interface FiturApp { kode: string; nama: string; keterangan?: string; grup?: string; aktif: boolean; pengecualian: PengecualianFitur[]; catatan?: string }
 export interface KendaliFitur { cakupan: ('satker' | 'peran' | 'pengguna')[]; peran: PeranApp[]; fitur: FiturApp[]; catatan?: string }
 export interface KodePromo { kode: string; jenis: 'diskon' | 'akses'; nilai: number; paket: string; berlaku: string; kuota: number; terpakai: number; sampai: number | null; organisasi: string | null; catatan: string | null; aktif: boolean; tautan: string }
-export interface KodePromoApp { aturan: { teman: number; pengajak: number }; kode: KodePromo[]; paket: { nilai: string; label: string }[]; periode: { nilai: string; label: string }[]; pengajak: { username: string; kode: string | null; teman: number; belanja: number; komisi: number }[] }
+export interface CashReferral { id: number; username: string; tahap: number; dasar: number; jumlah: number; status: 'menunggu' | 'dibayar' | 'batal'; dibuat: number; dibayar: number | null; rekening: { layanan: string; nomor: string; nama: string } | null; teman: { username: string; paket: string; jumlah: number }[] }
+export interface KodePromoApp { aturan: { teman: number; awal: number; tahap: number; batas: number }; hadiah: CashReferral[]; kode: KodePromo[]; paket: { nilai: string; label: string }[]; periode: { nilai: string; label: string }[]; pengajak: { username: string; kode: string | null; teman: number; belanja: number }[] }
 export interface SkemaPengaturan { bagian: { judul: string; keterangan?: string; isian: IsianPengaturan[] }[] }
 export const punya = (a: Aplikasi | undefined, f: string) => (a?.info?.fitur ? a.info.fitur.includes(f) : f === 'riwayat');
 export const pakaiSatker = (a: Aplikasi | undefined) => a?.info?.multiSatker !== false;

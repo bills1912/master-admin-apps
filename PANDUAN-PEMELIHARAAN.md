@@ -30,7 +30,7 @@ Rahasia tidak pernah ditampilkan lagi setelah disimpan. Bila lupa, buat rahasia 
 | Masuk ke aplikasi sebagai master | Tombol *Buka* (di kartu aplikasi atau di baris satker) |
 | Mematikan fitur untuk satker / peran / pengguna tertentu | Aplikasi → pilih aplikasi → tab **Kendali fitur** → sakelar (untuk semua) atau *Atur khusus* |
 | Mengatur penarikan Fasih SM untuk Seemitra Lite | Aplikasi → Seemitra Lite → tab **Fasih SM** → isi alamat API & token, susun katalog survei per Kedeputian (RO / kata kunci), *Simpan*. Wilayah tiap satker dikenali otomatis dari kodenya |
-| Membuat kode promo, kode akses tim, atau mengatur program referral Tempa | Aplikasi → Tempa → tab **Promo & referral**. Tab muncul bila Tempa sudah versi 2.97.1 ke atas; tekan *Periksa* bila belum tampak |
+| Membuat kode promo, kode akses tim, mengatur program referral, atau menandai cash referral Tempa sudah dikirim | Aplikasi → Tempa → tab **Promo & referral**. Tab muncul bila Tempa sudah versi 2.97.1 ke atas; tekan *Periksa* bila belum tampak |
 | Melihat siapa melakukan apa | Menu **Riwayat** (Master Admin) atau tab *Riwayat* di detail aplikasi |
 
 ## 4. Bila ada masalah

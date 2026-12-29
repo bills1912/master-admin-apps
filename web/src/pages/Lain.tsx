@@ -18,6 +18,7 @@ const NAMA_AKSI: Record<string, string> = {
   tambah_akun_master: 'Tambah akun master', ubah_akun_master: 'Ubah akun master', batal_undangan: 'Batalkan undangan',
   akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi', ubah_kendali_fitur: 'Ubah kendali fitur aplikasi', hapus_undangan: 'Hapus undangan', tautan_undangan_baru: 'Buat ulang tautan undangan',
   alamat_diperbarui: 'Alamat aplikasi diperbarui otomatis',
+  ubah_cash_referral: 'Ubah status cash referral',
   buat_kode_promo: 'Buat kode promo atau akses', ubah_kode_promo: 'Nyalakan atau matikan kode',
   buat_kunci_integrasi: 'Buat kunci integrasi', ubah_kunci_integrasi: 'Ubah izin kunci integrasi', cabut_kunci_integrasi: 'Cabut kunci integrasi',
   hubungkan_auto_pok: 'Hubungkan Auto POK', putuskan_auto_pok: 'Putuskan Auto POK',
