@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity, AlertTriangle, CalendarCheck, ClipboardCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
-  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
+  Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TicketPercent, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
 } from 'lucide-react';
 import {
   api, pakaiSatker, punya, type Aplikasi, type Angka, type FiturApp, type IsianPengaturan, type KendaliFitur, type PengecualianFitur, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
@@ -15,12 +15,13 @@ import { Pilih, Sakelar } from '../components/Masukan';
 import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
+import { TabKodePromo } from './KodePromo';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
 import { TabRekapPresensi } from './RekapPresensi';
 import { TabAbsensiManual } from './AbsensiManual';
 import { PetaTitik } from '../components/PetaTitik';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'promo' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
@@ -32,6 +33,7 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   masuk: { label: 'Catatan masuk', ikon: <LogIn className="size-4" /> },
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
   fitur: { label: 'Kendali fitur', ikon: <ToggleRight className="size-4" /> },
+  promo: { label: 'Promo & referral', ikon: <TicketPercent className="size-4" /> },
   pengaturan: { label: 'Pengaturan', ikon: <Settings2 className="size-4" /> },
   integrasi: { label: 'Integrasi Auto POK', ikon: <Plug className="size-4" /> },
   fasih: { label: 'Fasih SM', ikon: <CloudDownload className="size-4" /> },
@@ -69,6 +71,7 @@ export function DetailAplikasi() {
     if (punya(a, 'log-masuk')) t.push('masuk');
     if (punya(a, 'riwayat')) t.push('riwayat');
     if (punya(a, 'kendali-fitur')) t.push('fitur');
+    if (punya(a, 'kode-promo')) t.push('promo');
     if (punya(a, 'pengaturan')) t.push('pengaturan');
     if (punya(a, 'integrasi-pok')) t.push('integrasi');
     if (punya(a, 'integrasi-fasih')) t.push('fasih');
@@ -117,6 +120,7 @@ export function DetailAplikasi() {
             {tab === 'masuk' && <TabLogMasuk a={a} />}
             {tab === 'riwayat' && <TabRiwayat a={a} />}
             {tab === 'fitur' && <TabFitur a={a} />}
+            {tab === 'promo' && <TabKodePromo a={a} />}
             {tab === 'pengaturan' && <TabPengaturan a={a} />}
             {tab === 'integrasi' && <TabIntegrasiPok a={a} />}
             {tab === 'fasih' && <TabIntegrasiFasih a={a} />}

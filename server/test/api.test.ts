@@ -29,7 +29,10 @@ tiruan.use((req, res, next) => {
   diterima.push({ method: req.method, path: req.originalUrl, body: isi.length ? JSON.parse(isi.toString()) : null });
   next();
 });
-tiruan.get('/api/master/info', (_q, r) => r.json({ aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2 }));
+tiruan.get('/api/master/info', (_q, r) => r.json({ aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo'] }));
+tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, pengajak: 20 }, kode: [], paket: [], pengajak: [] }));
+tiruan.post('/api/master/kode', (_q, r) => r.json({ kode: 'AWALTAHUN' }));
+tiruan.patch('/api/master/kode/:kode', (_q, r) => r.json({ ok: true }));
 tiruan.get('/api/master/satker', (_q, r) => r.json([{ id: 1, kode: '673517', kodeBps: '1220', nama: 'Satker Uji', aktif: true, jumlahPengguna: 2 }]));
 tiruan.post('/api/master/satker', (_q, r) => r.json({ id: 2 }));
 tiruan.post('/api/master/sso', (_q, r) => r.json({ url: 'http://evil.example/curi' }));
@@ -95,6 +98,21 @@ test('jembatan ke aplikasi memakai tanda tangan & hanya jalur tetap', async () =
   assert.equal(sso.status, 502);
   const ser = await a.post('/api/aplikasi/satker-serentak').set('X-CSRF-Token', csrf).send({ kode: '888888', kodeBps: '8888', nama: 'Serentak', aplikasi: [id, 9999] }).expect(200);
   assert.equal(ser.body.hasil.filter((x: any) => x.ok).length, 1);
+});
+
+test('kode promo diteruskan ke aplikasi dan tercatat', async () => {
+  const { a, csrf } = m;
+  const id = (await a.get('/api/aplikasi')).body[0].id, url = `/api/aplikasi/${id}/kode-promo`;
+  assert.equal((await a.get(url).expect(200)).body.aturan.teman, 10);
+  await a.post(url).send({ jenis: 'diskon', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(403);
+  await a.post(url).set('X-CSRF-Token', csrf).send({ jenis: 'lain', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(400);
+  assert.equal((await a.post(url).set('X-CSRF-Token', csrf).send({ jenis: 'diskon', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(200)).body.kode, 'AWALTAHUN');
+  assert.equal(diterima.at(-1)?.body.nilai, 20);
+  await a.patch(`${url}/AWALTAHUN`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(200);
+  assert.deepEqual(diterima.at(-1), { method: 'PATCH', path: '/api/master/kode/AWALTAHUN', body: { aktif: false } });
+  await a.patch(`${url}/..%2Finfo`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(400);
+  assert.ok((await a.get('/api/riwayat')).body.baris.some((b: any) => b.aksi === 'buat_kode_promo'));
+  await ag().get(url).expect(401);
 });
 
 test('verifikasi 2 langkah: aktifkan lalu login wajib kode', async () => {
