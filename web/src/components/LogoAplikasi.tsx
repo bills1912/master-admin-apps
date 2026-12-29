@@ -12,7 +12,7 @@ export function LogoAplikasi({ a, ukuran = 40, status, gelap, className }: { a: 
         <span className="grid size-full place-items-center font-display font-bold text-white" style={{ background: a.warna, borderRadius: sudut, fontSize: ukuran * 0.45 }}>{a.nama.slice(0, 1).toUpperCase()}</span>
       ) : (
         <span className={cx('grid size-full place-items-center overflow-hidden', gelap && 'bg-kertas/95 p-[2px]')} style={{ borderRadius: sudut + (gelap ? 1 : 0) }}>
-          <img src={`/api/aplikasi/${a.id}/logo?v=${encodeURIComponent(a.sidik)}`} alt="" draggable={false} onError={() => setGagal(true)}
+          <img src={`/api/aplikasi/${a.id}/logo?v=${encodeURIComponent(`${a.sidik}-${a.url}`)}`} alt="" draggable={false} onError={() => setGagal(true)}
             className="size-full object-contain" style={{ borderRadius: gelap ? sudut - 1 : sudut }} />
         </span>
       )}

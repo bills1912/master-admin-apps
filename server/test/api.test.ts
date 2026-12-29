@@ -29,9 +29,10 @@ tiruan.use((req, res, next) => {
   diterima.push({ method: req.method, path: req.originalUrl, body: isi.length ? JSON.parse(isi.toString()) : null });
   next();
 });
-tiruan.get('/api/master/info', (_q, r) => r.json({ aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo'] }));
-tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, pengajak: 20 }, kode: [], paket: [], pengajak: [] }));
-tiruan.post('/api/master/kode', (_q, r) => r.json({ kode: 'AWALTAHUN' }));
+let alamatResmi: string | undefined;
+tiruan.get('/api/master/info', (_q, r) => r.json({ alamat: alamatResmi, aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo'] }));
+tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, pengajak: 20 }, kode: [], paket: [], periode: [], pengajak: [] }));
+tiruan.post('/api/master/kode', (_q, r) => r.json({ kode: ['1BLN-ABCDE'] }));
 tiruan.patch('/api/master/kode/:kode', (_q, r) => r.json({ ok: true }));
 tiruan.get('/api/master/satker', (_q, r) => r.json([{ id: 1, kode: '673517', kodeBps: '1220', nama: 'Satker Uji', aktif: true, jumlahPengguna: 2 }]));
 tiruan.post('/api/master/satker', (_q, r) => r.json({ id: 2 }));
@@ -106,13 +107,25 @@ test('kode promo diteruskan ke aplikasi dan tercatat', async () => {
   assert.equal((await a.get(url).expect(200)).body.aturan.teman, 10);
   await a.post(url).send({ jenis: 'diskon', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(403);
   await a.post(url).set('X-CSRF-Token', csrf).send({ jenis: 'lain', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(400);
-  assert.equal((await a.post(url).set('X-CSRF-Token', csrf).send({ jenis: 'diskon', kode: 'AWALTAHUN', nilai: 20, kuota: 50 }).expect(200)).body.kode, 'AWALTAHUN');
-  assert.equal(diterima.at(-1)?.body.nilai, 20);
+  assert.deepEqual((await a.post(url).set('X-CSRF-Token', csrf).send({ daftar: [{ jenis: 'diskon', kode: '1BLN-ABCDE', nilai: 20, kuota: 50, periode: ['1'], untuk: [] }] }).expect(200)).body.kode, ['1BLN-ABCDE']);
+  assert.deepEqual(diterima.at(-1)?.body.daftar[0].periode, ['1']);
   await a.patch(`${url}/AWALTAHUN`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(200);
   assert.deepEqual(diterima.at(-1), { method: 'PATCH', path: '/api/master/kode/AWALTAHUN', body: { aktif: false } });
   await a.patch(`${url}/..%2Finfo`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(400);
   assert.ok((await a.get('/api/riwayat')).body.baris.some((b: any) => b.aksi === 'buat_kode_promo'));
   await ag().get(url).expect(401);
+});
+
+test('alamat aplikasi mengikuti alamat resminya', async () => {
+  const { a, csrf } = m;
+  const app0 = (await a.get('/api/aplikasi')).body[0], cek = async () => (await a.post(`/api/aplikasi/${app0.id}/cek`).set('X-CSRF-Token', csrf).send({}).expect(200)).body.aplikasi.url;
+  alamatResmi = 'http://127.0.0.1:9';
+  assert.equal(await cek(), app0.url);
+  alamatResmi = app0.url.replace('127.0.0.1', 'localhost');
+  assert.equal(await cek(), alamatResmi);
+  alamatResmi = app0.url;
+  assert.equal(await cek(), app0.url);
+  alamatResmi = undefined;
 });
 
 test('verifikasi 2 langkah: aktifkan lalu login wajib kode', async () => {

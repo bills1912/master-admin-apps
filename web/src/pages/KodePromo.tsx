@@ -1,27 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { Copy, Gift, Plus, TicketPercent } from 'lucide-react';
+import { Check, Copy, Gift, Plus, RefreshCw, TicketPercent } from 'lucide-react';
 import { api, type Aplikasi, type KodePromo, type KodePromoApp } from '../lib/api';
 import { rupiah, tanggal } from '../lib/format';
 import { Isian, Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
 import { Pilih, PilihTanggal, Sakelar } from '../components/Masukan';
 
 type Jenis = 'diskon' | 'akses';
-const AWAL = { jenis: 'diskon' as Jenis, kode: '', nilai: '', kuota: '', sampai: '', varian: 'pro', organisasi: '', catatan: '' };
-const angkaSaja = (t: string) => t.replace(/\D/g, '');
+type Baris = { kode: string; nilai: string };
+const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWALAN: Record<string, string> = { minggu: 'MINGGU', 1: '1BLN', 2: '2BLN', 6: '6BLN', 12: '1THN' };
+const kodeAcak = (periode: string[]) => `${periode.length === 1 ? AWALAN[periode[0]!] ?? 'PROMO' : 'PROMO'}-${Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => HURUF[n % HURUF.length]).join('')}`;
+const angkaSaja = (t: string) => t.replace(/\D/g, ''), rapi = (t: string) => t.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+const besar = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function TabKodePromo({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['kode-promo', a.id], queryFn: () => api<KodePromoApp>(`/aplikasi/${a.id}/kode-promo`) });
   const segar = () => qc.invalidateQueries({ queryKey: ['kode-promo', a.id] });
-  const [buka, setBuka] = useState(false), [f, setF] = useState(AWAL);
-  const promo = f.jenis === 'diskon';
-  const buat = useMutation({
-    mutationFn: () => api<{ kode: string }>(`/aplikasi/${a.id}/kode-promo`, { body: { ...f, nilai: Number(f.nilai), kuota: Number(f.kuota) } }),
-    onSuccess: (r) => { setBuka(false); setF({ ...AWAL, jenis: f.jenis }); segar(); beri(`Kode ${r.kode} siap dipakai.`); },
-    onError: (e: Error) => beri(e.message, 'galat'),
-  });
+  const [buka, setBuka] = useState(false);
   const salin = (t: string) => navigator.clipboard.writeText(t).then(() => beri('Tautan disalin.'), () => beri(t));
   if (q.isLoading) return <Memuat />;
   if (q.isError) return <Kartu className="p-6 text-sm text-bata">{(q.error as Error).message}</Kartu>;
@@ -41,23 +38,77 @@ export function TabKodePromo({ a }: { a: Aplikasi }) {
       </Kartu>
       <Referral a={a} d={d} segar={segar} />
 
-      <Jendela buka={buka} tutup={() => setBuka(false)} judul="Buat kode" kaki={<><Tombol varian="kedua" onClick={() => setBuka(false)}>Batal</Tombol>
-        <Tombol memuat={buat.isPending} disabled={!f.nilai || !f.kuota || (promo && f.kode.trim().length < 4)} onClick={() => buat.mutate()}>Buat</Tombol></>}>
-        <div className="space-y-4">
-          <div role="group" aria-label="Jenis kode" className="grid grid-cols-2 gap-1 rounded-2xl border border-garis p-1 text-sm font-semibold">{([['diskon', 'Kode promo'], ['akses', 'Kode akses tim']] as const).map(([j, l]) => (
-            <button key={j} type="button" aria-pressed={f.jenis === j} onClick={() => setF({ ...AWAL, jenis: j })} className={cx('min-h-10 rounded-xl px-3', f.jenis === j ? 'bg-hutan text-kertas' : 'text-tinta-2')}>{l}</button>))}</div>
-          {promo ? <Isian label="Kode" value={f.kode} maxLength={24} autoComplete="off" spellCheck={false} placeholder="AWALTAHUN" bantuan="4 sampai 24 karakter: huruf, angka, atau strip." onChange={(e) => setF({ ...f, kode: e.target.value.toUpperCase().replace(/\s/g, '') })} />
-            : <Pilih label="Paket yang dibuka" nilai={f.varian} ubah={(v) => setF({ ...f, varian: v })} opsi={d.paket} />}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Isian label={promo ? 'Potongan (%)' : 'Masa akses (hari)'} inputMode="numeric" maxLength={4} value={f.nilai} bantuan={promo ? '5 sampai 90.' : '1 sampai 1.100.'} onChange={(e) => setF({ ...f, nilai: angkaSaja(e.target.value) })} />
-            <Isian label={promo ? 'Maksimal pembeli' : 'Jumlah orang'} inputMode="numeric" maxLength={4} value={f.kuota} bantuan="1 sampai 5.000." onChange={(e) => setF({ ...f, kuota: angkaSaja(e.target.value) })} />
-          </div>
-          <PilihTanggal label="Berlaku sampai (boleh kosong)" nilai={f.sampai} ubah={(t) => setF({ ...f, sampai: t })} />
-          {!promo && <Isian label="Nama tim (boleh kosong)" value={f.organisasi} maxLength={80} bantuan="Mentor dengan nama tim yang sama bisa melihat progres anggotanya." onChange={(e) => setF({ ...f, organisasi: e.target.value })} />}
-          <Isian label="Catatan (boleh kosong)" value={f.catatan} maxLength={120} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
-        </div>
-      </Jendela>
+      <FormKode a={a} d={d} buka={buka} tutup={() => setBuka(false)} segar={segar} />
     </div>
+  );
+}
+
+function Centang({ ada, ubah, children }: { ada: boolean; ubah: () => void; children: ReactNode }) {
+  return <button type="button" role="checkbox" aria-checked={ada} onClick={ubah} className={cx('flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold', ada ? 'border-hutan bg-hutan/8 text-hutan' : 'border-garis text-tinta-2')}>
+    <span className={cx('grid size-5 shrink-0 place-items-center rounded-md border', ada ? 'border-hutan bg-hutan text-kertas' : 'border-garis bg-white')}>{ada && <Check className="size-3.5" strokeWidth={3} />}</span>{children}</button>;
+}
+
+function IsianKode({ label, bantuan, kode, ubah, acak }: { label: string; bantuan?: string; kode: string; ubah: (k: string) => void; acak: () => void }) {
+  return (
+    <div className="flex items-start gap-2">
+      <Isian className="min-w-0 flex-1" label={label} bantuan={bantuan} value={kode} maxLength={24} autoComplete="off" spellCheck={false} onChange={(e) => ubah(rapi(e.target.value))} />
+      <button type="button" onClick={acak} aria-label={`Buat ulang ${label.toLowerCase()}`} title="Buat kode baru" className="mt-[26px] grid size-11 shrink-0 place-items-center rounded-xl border border-garis bg-white text-hutan hover:bg-kertas-2"><RefreshCw className="size-4" /></button>
+    </div>
+  );
+}
+
+const UMUM = { kuota: '', sampai: '', varian: 'pro', organisasi: '', catatan: '' };
+function FormKode({ a, d, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; buka: boolean; tutup: () => void; segar: () => void }) {
+  const { beri } = useNotif();
+  const semua = d.periode.map((p) => p.nilai);
+  const [jenis, setJenis] = useState<Jenis>('diskon'), [beda, setBeda] = useState(false), [f, setF] = useState(UMUM);
+  const [periode, setPeriode] = useState<string[]>(semua), [untuk, setUntuk] = useState<string[]>([]);
+  const [satu, setSatu] = useState<Baris>({ kode: '', nilai: '' }), [diketik, setDiketik] = useState(false), [per, setPer] = useState<Record<string, Baris>>({});
+  useEffect(() => {
+    if (!buka) return;
+    setBeda(false); setF(UMUM); setPeriode(d.periode.map((p) => p.nilai)); setUntuk([]); setDiketik(false);
+    setSatu({ kode: kodeAcak([]), nilai: '' });
+    setPer(Object.fromEntries(d.periode.map((p) => [p.nilai, { kode: kodeAcak([p.nilai]), nilai: '' }])));
+  }, [buka]);
+  const promo = jenis === 'diskon', terpilih = semua.filter((p) => periode.includes(p));
+  const isi: (Baris & { periode?: string[] })[] = !promo ? [{ ...satu, kode: '' }] : beda ? terpilih.map((p) => ({ ...per[p]!, periode: [p] })) : [{ ...satu, periode: terpilih }];
+  const siap = Number(f.kuota) > 0 && isi.length > 0 && (!promo || terpilih.length > 0) && isi.every((x) => Number(x.nilai) > 0 && (!promo || x.kode.length >= 4));
+  const ubahPeriode = (p: string) => {
+    const baru = periode.includes(p) ? periode.filter((x) => x !== p) : [...periode, p];
+    setPeriode(baru); if (!diketik && !beda) setSatu({ ...satu, kode: kodeAcak(baru) });
+  };
+  const ubahPer = (p: string, x: Partial<Baris>) => setPer({ ...per, [p]: { ...per[p]!, ...x } });
+  const buat = useMutation({
+    mutationFn: () => api<{ kode: string[] }>(`/aplikasi/${a.id}/kode-promo`, { body: { daftar: isi.map((x) => ({ ...f, jenis, ...x, untuk: promo ? untuk : undefined, nilai: Number(x.nilai), kuota: Number(f.kuota) })) } }),
+    onSuccess: (r) => { tutup(); segar(); beri(r.kode.length > 1 ? `${r.kode.length} kode siap dipakai.` : `Kode ${r.kode[0]} siap dipakai.`); },
+    onError: (e: Error) => beri(e.message, 'galat'),
+  });
+  const nama = (p: string) => besar(d.periode.find((x) => x.nilai === p)?.label ?? p);
+  const kuota = <Isian label={promo ? (beda ? 'Maksimal pembeli per kode' : 'Maksimal pembeli') : 'Jumlah orang'} inputMode="numeric" maxLength={4} value={f.kuota} bantuan="1 sampai 5.000." onChange={(e) => setF({ ...f, kuota: angkaSaja(e.target.value) })} />;
+  return (
+    <Jendela buka={buka} tutup={tutup} judul="Buat kode" kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol><Tombol memuat={buat.isPending} disabled={!siap} onClick={() => buat.mutate()}>{isi.length > 1 ? `Buat ${isi.length} kode` : 'Buat'}</Tombol></>}>
+      <div className="space-y-4">
+        <div role="group" aria-label="Jenis kode" className="grid grid-cols-2 gap-1 rounded-2xl border border-garis p-1 text-sm font-semibold">{([['diskon', 'Kode promo'], ['akses', 'Kode akses tim']] as const).map(([j, l]) => (
+          <button key={j} type="button" aria-pressed={jenis === j} onClick={() => setJenis(j)} className={cx('min-h-10 rounded-xl px-3', jenis === j ? 'bg-hutan text-kertas' : 'text-tinta-2')}>{l}</button>))}</div>
+        {promo ? <>
+          <fieldset><legend className="mb-1.5 text-[13px] font-semibold">Berlaku untuk lama langganan</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{d.periode.map((p) => <Centang key={p.nilai} ada={periode.includes(p.nilai)} ubah={() => ubahPeriode(p.nilai)}>{besar(p.label)}</Centang>)}</div></fieldset>
+          <Pilih label="Paket" nilai={untuk[0] ?? ''} ubah={(v) => setUntuk(v ? [v] : [])} opsi={[{ nilai: '', label: 'Semua paket' }, ...d.paket]} />
+          <div className="flex items-center gap-3 rounded-xl bg-kertas-2/60 p-3 text-sm"><span className="min-w-0 flex-1"><b className="block">Kode berbeda untuk tiap lama langganan</b><span className="text-tinta-2">Setiap kode punya potongan sendiri.</span></span><Sakelar nilai={beda} ubah={(v) => setBeda(v)} ariaLabel="Kode berbeda untuk tiap lama langganan" /></div>
+          {beda ? terpilih.map((p) => (
+            <div key={p} className="space-y-3 rounded-xl border border-garis p-3">
+              <IsianKode label={`Kode ${nama(p).toLowerCase()}`} kode={per[p]!.kode} ubah={(kode) => ubahPer(p, { kode })} acak={() => ubahPer(p, { kode: kodeAcak([p]) })} />
+              <Isian label={`Potongan ${nama(p).toLowerCase()} (%)`} inputMode="numeric" maxLength={2} value={per[p]!.nilai} bantuan="5 sampai 90." onChange={(e) => ubahPer(p, { nilai: angkaSaja(e.target.value) })} />
+            </div>)) : <IsianKode label="Kode" bantuan="Dibuat otomatis. Boleh diganti dengan kata sendiri, 4 sampai 24 karakter." kode={satu.kode} ubah={(kode) => { setDiketik(true); setSatu({ ...satu, kode }); }} acak={() => { setDiketik(false); setSatu({ ...satu, kode: kodeAcak(terpilih) }); }} />}
+          {beda ? kuota : <div className="grid gap-4 sm:grid-cols-2"><Isian label="Potongan (%)" inputMode="numeric" maxLength={2} value={satu.nilai} bantuan="5 sampai 90." onChange={(e) => setSatu({ ...satu, nilai: angkaSaja(e.target.value) })} />{kuota}</div>}
+        </> : <>
+          <Pilih label="Paket yang dibuka" nilai={f.varian} ubah={(v) => setF({ ...f, varian: v })} opsi={d.paket} />
+          <div className="grid gap-4 sm:grid-cols-2"><Isian label="Masa akses (hari)" inputMode="numeric" maxLength={4} value={satu.nilai} bantuan="1 sampai 1.100." onChange={(e) => setSatu({ ...satu, nilai: angkaSaja(e.target.value) })} />{kuota}</div>
+        </>}
+        <PilihTanggal label="Berlaku sampai (boleh kosong)" nilai={f.sampai} ubah={(t) => setF({ ...f, sampai: t })} />
+        {!promo && <Isian label="Nama tim (boleh kosong)" value={f.organisasi} maxLength={80} bantuan="Mentor dengan nama tim yang sama bisa melihat progres anggotanya." onChange={(e) => setF({ ...f, organisasi: e.target.value })} />}
+        <Isian label="Catatan (boleh kosong)" value={f.catatan} maxLength={120} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
+      </div>
+    </Jendela>
   );
 }
 
@@ -66,7 +117,7 @@ function BarisKode({ a, k, salin, segar }: { a: Aplikasi; k: KodePromo; salin: (
   const ubah = useMutation({ mutationFn: (aktif: boolean) => api(`/aplikasi/${a.id}/kode-promo/${k.kode}`, { method: 'PATCH', body: { aktif } }),
     onSuccess: (_r, aktif) => { segar(); beri(aktif ? 'Kode dinyalakan.' : 'Kode dimatikan.'); }, onError: (e: Error) => beri(e.message, 'galat') });
   const habis = k.terpakai >= k.kuota, lewat = Boolean(k.sampai && k.sampai < Date.now());
-  const ket = [k.jenis === 'akses' ? `${k.paket} ${k.nilai} hari` : `Potongan ${k.nilai}%`, `dipakai ${k.terpakai} dari ${k.kuota}`, k.organisasi, k.sampai && `sampai ${tanggal(new Date(k.sampai).toISOString())}`, k.catatan].filter(Boolean).join(' · ');
+  const ket = [k.jenis === 'akses' ? `${k.paket} ${k.nilai} hari` : `Potongan ${k.nilai}% untuk ${k.berlaku}`, `dipakai ${k.terpakai} dari ${k.kuota}`, k.organisasi, k.sampai && `sampai ${tanggal(new Date(k.sampai).toISOString())}`, k.catatan].filter(Boolean).join(' · ');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56">

@@ -39,11 +39,23 @@ const h = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req:
   }
 };
 
+async function ikutiAlamat(a: BarisAplikasi, info: any): Promise<void> {
+  try {
+    const url = periksaUrl(String(info.alamat));
+    if (url === a.url || await one('SELECT 1 FROM aplikasi WHERE url = $1 AND id <> $2', [url, a.id])) return;
+    const baru = await panggil(url, dekripsi(a.rahasia), 'GET', '/api/master/info');
+    if (baru?.protokol !== 1 || baru.aplikasi !== info.aplikasi || periksaUrl(String(baru.alamat)) !== url) return;
+    await q(`INSERT INTO riwayat (akun_id, username, aksi, aplikasi, detail) VALUES (NULL, 'sistem', 'alamat_diperbarui', $1, $2)`, [a.nama, JSON.stringify({ dari: a.url, ke: url })]);
+    await q('UPDATE aplikasi SET url = $2 WHERE id = $1 AND url = $3', [a.id, url, a.url]);
+  } catch {}
+}
+
 async function cek(a: BarisAplikasi) {
   try {
     const info = await panggil(a.url, dekripsi(a.rahasia), 'GET', '/api/master/info');
     if (info?.protokol !== 1) throw new GalatAplikasi('Aplikasi tidak mendukung protokol Master Admin versi 1.');
     await q(`UPDATE aplikasi SET info = $2, status = 'ok', pesan_status = NULL, dicek_pada = now() WHERE id = $1`, [a.id, JSON.stringify(info)]);
+    if (info.alamat) await ikutiAlamat(a, info);
     return { ok: true, info };
   } catch (e: any) {
     await q(`UPDATE aplikasi SET status = 'galat', pesan_status = $2, dicek_pada = now() WHERE id = $1`, [a.id, String(e?.message || 'Gagal').slice(0, 300)]);
@@ -434,6 +446,7 @@ r.patch('/:id/kendali-fitur', h(async (req, res) => {
 const KodeBaru = z.object({
   jenis: z.enum(['diskon', 'akses']), kode: z.string().trim().max(40).default(''), nilai: z.number().int().positive().max(1100), kuota: z.number().int().positive().max(5000),
   sampai: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(''), varian: z.string().regex(/^[a-z]{1,20}$/).default('pro'), organisasi: z.string().trim().max(80).default(''), catatan: z.string().trim().max(120).default(''),
+  periode: z.array(z.string().max(10)).min(1).max(5).optional(), untuk: z.array(z.string().max(20)).max(10).optional(),
 }).strict();
 r.get('/:id/kode-promo', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kode-promo');
@@ -441,10 +454,10 @@ r.get('/:id/kode-promo', h(async (req, res) => {
 }));
 r.post('/:id/kode-promo', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kode-promo');
-  const p = KodeBaru.safeParse(req.body);
+  const p = z.object({ daftar: z.array(KodeBaru).min(1).max(5) }).strict().safeParse(req.body);
   if (!p.success) return res.status(400).json({ pesan: 'Periksa lagi isian kodenya.' });
   const hasil = await ke(a, 'POST', '/api/master/kode', p.data);
-  await catat(req, 'buat_kode_promo', a.nama, { ...p.data, kode: hasil.kode });
+  await catat(req, 'buat_kode_promo', a.nama, { kode: hasil.kode, jenis: p.data.daftar[0].jenis, nilai: p.data.daftar.map((x) => x.nilai) });
   res.json(hasil);
 }));
 r.patch('/:id/kode-promo/:kode', h(async (req, res) => {
