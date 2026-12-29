@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { Banknote, Check, Copy, Gift, Plus, RefreshCw, TicketPercent } from 'lucide-react';
+import { Banknote, Check, Copy, Gift, Pencil, Plus, RefreshCw, Trash2, TicketPercent } from 'lucide-react';
 import { api, type Aplikasi, type CashReferral, type KodePromo, type KodePromoApp } from '../lib/api';
 import { rupiah, tanggal } from '../lib/format';
 import { Isian, Jendela, Kartu, Lencana, Memuat, Tombol, cx, urut, useNotif } from '../components/ui';
@@ -18,7 +18,7 @@ export function TabKodePromo({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['kode-promo', a.id], queryFn: () => api<KodePromoApp>(`/aplikasi/${a.id}/kode-promo`) });
   const segar = () => qc.invalidateQueries({ queryKey: ['kode-promo', a.id] });
-  const [buka, setBuka] = useState(false);
+  const [buka, setBuka] = useState(false), [edit, setEdit] = useState<KodePromo | null>(null);
   const salin = (t: string) => navigator.clipboard.writeText(t).then(() => beri('Tautan disalin.'), () => beri(t));
   if (q.isLoading) return <Memuat />;
   if (q.isError) return <Kartu className="p-6 text-sm text-bata">{(q.error as Error).message}</Kartu>;
@@ -31,14 +31,14 @@ export function TabKodePromo({ a }: { a: Aplikasi }) {
             <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><TicketPercent className="size-5 text-hutan" />Kode promo dan akses</h3>
             <p className="mt-1 max-w-2xl text-sm text-tinta-2">Kode promo memotong harga saat pembeli memesan. Kode akses untuk kampus atau kantor yang sudah membayar: anggotanya memasukkan kode dan paketnya langsung aktif.</p>
           </div>
-          <Tombol ikon={<Plus className="size-4" />} onClick={() => setBuka(true)}>Buat kode</Tombol>
+          <Tombol ikon={<Plus className="size-4" />} onClick={() => { setEdit(null); setBuka(true); }}>Buat kode</Tombol>
         </div>
-        {d.kode.length ? <ul className="mt-4 divide-y divide-garis/60">{d.kode.map((k, i) => <motion.li key={k.kode} {...urut(i)}><BarisKode a={a} k={k} salin={salin} segar={segar} /></motion.li>)}</ul>
+        {d.kode.length ? <ul className="mt-4 divide-y divide-garis/60">{d.kode.map((k, i) => <motion.li key={k.kode} {...urut(i)}><BarisKode a={a} k={k} salin={salin} segar={segar} edit={() => { setEdit(k); setBuka(true); }} /></motion.li>)}</ul>
           : <p className="mt-4 rounded-xl bg-kertas-2/60 px-4 py-8 text-center text-sm text-tinta-2">Belum ada kode. Buat yang pertama untuk mulai promosi.</p>}
       </Kartu>
       <Referral a={a} d={d} segar={segar} />
 
-      <FormKode a={a} d={d} buka={buka} tutup={() => setBuka(false)} segar={segar} />
+      <FormKode a={a} d={d} lama={edit} buka={buka} tutup={() => setBuka(false)} segar={segar} />
     </div>
   );
 }
@@ -58,7 +58,8 @@ function IsianKode({ label, bantuan, kode, ubah, acak }: { label: string; bantua
 }
 
 const UMUM = { kuota: '', sampai: '', varian: 'pro', organisasi: '', catatan: '' };
-function FormKode({ a, d, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; buka: boolean; tutup: () => void; segar: () => void }) {
+const tanggalIso = (ms: number) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+function FormKode({ a, d, lama, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; lama: KodePromo | null; buka: boolean; tutup: () => void; segar: () => void }) {
   const { beri } = useNotif();
   const semua = d.periode.map((p) => p.nilai);
   const [jenis, setJenis] = useState<Jenis>('diskon'), [beda, setBeda] = useState(false), [f, setF] = useState(UMUM);
@@ -66,6 +67,12 @@ function FormKode({ a, d, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; 
   const [satu, setSatu] = useState<Baris>({ kode: '', nilai: '' }), [diketik, setDiketik] = useState(false), [per, setPer] = useState<Record<string, Baris>>({});
   useEffect(() => {
     if (!buka) return;
+    if (lama) {
+      setJenis(lama.jenis); setBeda(false); setDiketik(true); setSatu({ kode: lama.kode, nilai: String(lama.nilai) });
+      setPeriode(lama.periode?.split(',') ?? d.periode.map((p) => p.nilai)); setUntuk(lama.untuk?.split(',') ?? []);
+      setF({ kuota: String(lama.kuota), sampai: lama.sampai ? tanggalIso(lama.sampai) : '', varian: lama.varian, organisasi: lama.organisasi ?? '', catatan: lama.catatan ?? '' });
+      return;
+    }
     setBeda(false); setF(UMUM); setPeriode(d.periode.map((p) => p.nilai)); setUntuk([]); setDiketik(false);
     setSatu({ kode: kodeAcak([]), nilai: '' });
     setPer(Object.fromEntries(d.periode.map((p) => [p.nilai, { kode: kodeAcak([p.nilai]), nilai: '' }])));
@@ -79,32 +86,36 @@ function FormKode({ a, d, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; 
   };
   const ubahPer = (p: string, x: Partial<Baris>) => setPer({ ...per, [p]: { ...per[p]!, ...x } });
   const buat = useMutation({
-    mutationFn: () => api<{ kode: string[] }>(`/aplikasi/${a.id}/kode-promo`, { body: { daftar: isi.map((x) => ({ ...f, jenis, ...x, untuk: promo ? untuk : undefined, nilai: Number(x.nilai), kuota: Number(f.kuota) })) } }),
-    onSuccess: (r) => { tutup(); segar(); beri(r.kode.length > 1 ? `${r.kode.length} kode siap dipakai.` : `Kode ${r.kode[0]} siap dipakai.`); },
+    mutationFn: () => {
+      const daftar = isi.map((x) => ({ ...f, jenis, ...x, untuk: promo ? untuk : undefined, nilai: Number(x.nilai), kuota: Number(f.kuota) }));
+      return lama ? api<{ kode: string | string[] }>(`/aplikasi/${a.id}/kode-promo/${lama.kode}`, { method: 'PATCH', body: { ubah: daftar[0] } }) : api<{ kode: string | string[] }>(`/aplikasi/${a.id}/kode-promo`, { body: { daftar } });
+    },
+    onSuccess: (r) => { tutup(); segar(); beri(lama ? `Kode ${r.kode} disimpan.` : r.kode.length > 1 ? `${r.kode.length} kode siap dipakai.` : `Kode ${r.kode[0]} siap dipakai.`); },
     onError: (e: Error) => beri(e.message, 'galat'),
   });
   const nama = (p: string) => besar(d.periode.find((x) => x.nilai === p)?.label ?? p);
   const kuota = <Isian label={promo ? (beda ? 'Maksimal pembeli per kode' : 'Maksimal pembeli') : 'Jumlah orang'} inputMode="numeric" maxLength={4} value={f.kuota} bantuan="1 sampai 5.000." onChange={(e) => setF({ ...f, kuota: angkaSaja(e.target.value) })} />;
   return (
-    <Jendela buka={buka} tutup={tutup} judul="Buat kode" kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol><Tombol memuat={buat.isPending} disabled={!siap} onClick={() => buat.mutate()}>{isi.length > 1 ? `Buat ${isi.length} kode` : 'Buat'}</Tombol></>}>
+    <Jendela buka={buka} tutup={tutup} judul={lama ? `Edit ${lama.kode}` : 'Buat kode'} kaki={<><Tombol varian="kedua" onClick={tutup}>Batal</Tombol><Tombol memuat={buat.isPending} disabled={!siap} onClick={() => buat.mutate()}>{lama ? 'Simpan' : isi.length > 1 ? `Buat ${isi.length} kode` : 'Buat'}</Tombol></>}>
       <div className="space-y-4">
-        <div role="group" aria-label="Jenis kode" className="grid grid-cols-2 gap-1 rounded-2xl border border-garis p-1 text-sm font-semibold">{([['diskon', 'Kode promo'], ['akses', 'Kode akses tim']] as const).map(([j, l]) => (
-          <button key={j} type="button" aria-pressed={jenis === j} onClick={() => setJenis(j)} className={cx('min-h-10 rounded-xl px-3', jenis === j ? 'bg-hutan text-kertas' : 'text-tinta-2')}>{l}</button>))}</div>
+        {!lama && <div role="group" aria-label="Jenis kode" className="grid grid-cols-2 gap-1 rounded-2xl border border-garis p-1 text-sm font-semibold">{([['diskon', 'Kode promo'], ['akses', 'Kode akses tim']] as const).map(([j, l]) => (
+          <button key={j} type="button" aria-pressed={jenis === j} onClick={() => setJenis(j)} className={cx('min-h-10 rounded-xl px-3', jenis === j ? 'bg-hutan text-kertas' : 'text-tinta-2')}>{l}</button>))}</div>}
         {promo ? <>
           <fieldset><legend className="mb-1.5 text-[13px] font-semibold">Berlaku untuk lama langganan</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{d.periode.map((p) => <Centang key={p.nilai} ada={periode.includes(p.nilai)} ubah={() => ubahPeriode(p.nilai)}>{besar(p.label)}</Centang>)}</div></fieldset>
           <Pilih label="Paket" nilai={untuk[0] ?? ''} ubah={(v) => setUntuk(v ? [v] : [])} opsi={[{ nilai: '', label: 'Semua paket' }, ...d.paket]} />
-          <div className="flex items-center gap-3 rounded-xl bg-kertas-2/60 p-3 text-sm"><span className="min-w-0 flex-1"><b className="block">Kode berbeda untuk tiap lama langganan</b><span className="text-tinta-2">Setiap kode punya potongan sendiri.</span></span><Sakelar nilai={beda} ubah={(v) => setBeda(v)} ariaLabel="Kode berbeda untuk tiap lama langganan" /></div>
+          {!lama && <div className="flex items-center gap-3 rounded-xl bg-kertas-2/60 p-3 text-sm"><span className="min-w-0 flex-1"><b className="block">Kode berbeda untuk tiap lama langganan</b><span className="text-tinta-2">Setiap kode punya potongan sendiri.</span></span><Sakelar nilai={beda} ubah={(v) => setBeda(v)} ariaLabel="Kode berbeda untuk tiap lama langganan" /></div>}
           {beda ? terpilih.map((p) => (
             <div key={p} className="space-y-3 rounded-xl border border-garis p-3">
               <IsianKode label={`Kode ${nama(p).toLowerCase()}`} kode={per[p]!.kode} ubah={(kode) => ubahPer(p, { kode })} acak={() => ubahPer(p, { kode: kodeAcak([p]) })} />
               <Isian label={`Potongan ${nama(p).toLowerCase()} (%)`} inputMode="numeric" maxLength={2} value={per[p]!.nilai} bantuan="5 sampai 90." onChange={(e) => ubahPer(p, { nilai: angkaSaja(e.target.value) })} />
-            </div>)) : <IsianKode label="Kode" bantuan="Dibuat otomatis. Boleh diganti dengan kata sendiri, 4 sampai 24 karakter." kode={satu.kode} ubah={(kode) => { setDiketik(true); setSatu({ ...satu, kode }); }} acak={() => { setDiketik(false); setSatu({ ...satu, kode: kodeAcak(terpilih) }); }} />}
+            </div>)) : lama && lama.terpakai > 0 ? <Isian label="Kode" value={lama.kode} disabled bantuan="Sudah dipakai pembeli, jadi namanya tidak bisa diganti." /> : <IsianKode label="Kode" bantuan="Dibuat otomatis. Boleh diganti dengan kata sendiri, 4 sampai 24 karakter." kode={satu.kode} ubah={(kode) => { setDiketik(true); setSatu({ ...satu, kode }); }} acak={() => { setDiketik(false); setSatu({ ...satu, kode: kodeAcak(terpilih) }); }} />}
           {beda ? kuota : <div className="grid gap-4 sm:grid-cols-2"><Isian label="Potongan (%)" inputMode="numeric" maxLength={2} value={satu.nilai} bantuan="5 sampai 90." onChange={(e) => setSatu({ ...satu, nilai: angkaSaja(e.target.value) })} />{kuota}</div>}
         </> : <>
           <Pilih label="Paket yang dibuka" nilai={f.varian} ubah={(v) => setF({ ...f, varian: v })} opsi={d.paket} />
           <div className="grid gap-4 sm:grid-cols-2"><Isian label="Masa akses (hari)" inputMode="numeric" maxLength={4} value={satu.nilai} bantuan="1 sampai 1.100." onChange={(e) => setSatu({ ...satu, nilai: angkaSaja(e.target.value) })} />{kuota}</div>
         </>}
         <PilihTanggal label="Berlaku sampai (boleh kosong)" nilai={f.sampai} ubah={(t) => setF({ ...f, sampai: t })} />
+        {f.sampai && <Tombol kecil varian="hantu" onClick={() => setF({ ...f, sampai: '' })}>Hapus batas tanggal</Tombol>}
         {!promo && <Isian label="Nama tim (boleh kosong)" value={f.organisasi} maxLength={80} bantuan="Mentor dengan nama tim yang sama bisa melihat progres anggotanya." onChange={(e) => setF({ ...f, organisasi: e.target.value })} />}
         <Isian label="Catatan (boleh kosong)" value={f.catatan} maxLength={120} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
       </div>
@@ -112,8 +123,10 @@ function FormKode({ a, d, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; 
   );
 }
 
-function BarisKode({ a, k, salin, segar }: { a: Aplikasi; k: KodePromo; salin: (t: string) => void; segar: () => void }) {
-  const { beri } = useNotif();
+function BarisKode({ a, k, salin, segar, edit }: { a: Aplikasi; k: KodePromo; salin: (t: string) => void; segar: () => void; edit: () => void }) {
+  const { beri, tanya } = useNotif();
+  const hapus = useMutation({ mutationFn: () => api(`/aplikasi/${a.id}/kode-promo/${k.kode}/hapus`, { body: {} }), onSuccess: () => { segar(); beri(`Kode ${k.kode} dihapus.`); }, onError: (e: Error) => beri(e.message, 'galat') });
+  const tanyaHapus = async () => { if (await tanya({ judul: `Hapus kode ${k.kode}?`, teks: k.terpakai ? `Kode ini tidak bisa dipakai lagi. ${k.terpakai} orang yang sudah memakainya tidak terpengaruh.` : 'Kode ini tidak bisa dipakai lagi.', ya: 'Hapus', bahaya: true })) hapus.mutate(); };
   const ubah = useMutation({ mutationFn: (aktif: boolean) => api(`/aplikasi/${a.id}/kode-promo/${k.kode}`, { method: 'PATCH', body: { aktif } }),
     onSuccess: (_r, aktif) => { segar(); beri(aktif ? 'Kode dinyalakan.' : 'Kode dimatikan.'); }, onError: (e: Error) => beri(e.message, 'galat') });
   const habis = k.terpakai >= k.kuota, lewat = Boolean(k.sampai && k.sampai < Date.now());
@@ -124,8 +137,10 @@ function BarisKode({ a, k, salin, segar }: { a: Aplikasi; k: KodePromo; salin: (
         <div className="flex flex-wrap items-center gap-2"><code className="text-[15px] font-bold break-all">{k.kode}</code>{k.jenis === 'akses' && <Lencana warna="biru">Akses tim</Lencana>}{!k.aktif ? <Lencana>Dimatikan</Lencana> : lewat ? <Lencana warna="merah">Kedaluwarsa</Lencana> : habis ? <Lencana warna="emas">Kuota habis</Lencana> : null}</div>
         <div className="mt-0.5 text-[13px] text-tinta-2">{ket}</div>
       </div>
+      <span className="flex sm:order-last"><Sakelar nilai={k.aktif} disabled={ubah.isPending} ubah={(v) => ubah.mutate(v)} ariaLabel={`Kode ${k.kode} aktif`} /></span>
       <Tombol kecil varian="kedua" ikon={<Copy className="size-3.5" />} onClick={() => salin(k.tautan)}>Salin tautan</Tombol>
-      <Sakelar nilai={k.aktif} disabled={ubah.isPending} ubah={(v) => ubah.mutate(v)} ariaLabel={`Kode ${k.kode} aktif`} />
+      <Tombol kecil varian="kedua" ikon={<Pencil className="size-3.5" />} aria-label={`Edit kode ${k.kode}`} onClick={edit}>Edit</Tombol>
+      <Tombol kecil varian="hantu" className="text-bata hover:bg-bata-muda hover:text-bata" memuat={hapus.isPending} ikon={<Trash2 className="size-3.5" />} aria-label={`Hapus kode ${k.kode}`} onClick={tanyaHapus}>Hapus</Tombol>
     </div>
   );
 }

@@ -470,10 +470,19 @@ r.patch('/:id/cash-referral/:hadiah', h(async (req, res) => {
 }));
 r.patch('/:id/kode-promo/:kode', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kode-promo');
-  const kode = z.string().regex(/^[A-Z0-9-]{4,24}$/).safeParse(req.params.kode), p = z.object({ aktif: z.boolean() }).strict().safeParse(req.body);
-  if (!kode.success || !p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
-  await ke(a, 'PATCH', `/api/master/kode/${kode.data}`, p.data);
-  await catat(req, 'ubah_kode_promo', a.nama, { kode: kode.data, ...p.data });
+  const kode = z.string().regex(/^[A-Z0-9-]{4,24}$/).safeParse(req.params.kode), p = z.union([z.object({ aktif: z.boolean() }).strict(), z.object({ ubah: KodeBaru }).strict()]).safeParse(req.body);
+  if (!kode.success || !p.success) return res.status(400).json({ pesan: 'Periksa lagi isian kodenya.' });
+  const hasil = await ke(a, 'PATCH', `/api/master/kode/${kode.data}`, p.data);
+  if ('aktif' in p.data) await catat(req, 'ubah_kode_promo', a.nama, { kode: kode.data, aktif: p.data.aktif });
+  else await catat(req, 'edit_kode_promo', a.nama, { ...p.data.ubah, kode: hasil.kode, kodeLama: kode.data });
+  res.json(hasil);
+}));
+r.post('/:id/kode-promo/:kode/hapus', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kode-promo');
+  const kode = z.string().regex(/^[A-Z0-9-]{4,24}$/).safeParse(req.params.kode);
+  if (!kode.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', `/api/master/kode/${kode.data}/hapus`);
+  await catat(req, 'hapus_kode_promo', a.nama, { kode: kode.data });
   res.json({ ok: true });
 }));
 
