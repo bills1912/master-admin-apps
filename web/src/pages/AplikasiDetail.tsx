@@ -1044,6 +1044,29 @@ function PratinjauSoal({ lebar, huruf, hurufKode }: { lebar: number; huruf: numb
   );
 }
 
+function PratinjauVisual({ semua, materi, tinggi, lebar, huruf }: { semua: number; materi: number; tinggi: number; lebar: number; huruf: number }) {
+  const [layar, setLayar] = useState(768);
+  const pakai = Math.min(tinggi, Math.max(200, layar - 100 - 330)), k = 0.6;
+  return (
+    <div>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[13px] font-semibold">Pratinjau</span>
+        <span className="flex gap-1">{[768, 900, 1080].map((t) => <button key={t} type="button" aria-pressed={layar === t} onClick={() => setLayar(t)} className={cx('rounded-lg border px-2.5 py-1.5 text-xs font-semibold', layar === t ? 'border-hutan bg-hutan-muda text-hutan' : 'border-garis text-tinta-2')}>Layar {t}</button>)}</span></div>
+      <div className="overflow-x-auto rounded-2xl border border-garis bg-kertas-2/60 p-3">
+        <div className="min-w-[560px] rounded-2xl border border-garis bg-kartu p-4">
+          <b className="block leading-tight" style={{ fontSize: 28 * k * semua / 100 }}>Output pertama</b>
+          <p className="mt-1.5 leading-relaxed" style={{ fontSize: materi * k }}>Program adalah daftar perintah. Komputer menjalankannya satu per satu, dari atas ke bawah.</p>
+          <div className="mx-auto mt-3 overflow-hidden rounded-xl border border-garis" style={{ width: `${lebar}%` }}>
+            <p className="border-b border-garis px-3 py-1.5 font-bold" style={{ fontSize: huruf * k }}>Program dibaca dari atas ke bawah</p>
+            <div className="flex items-center justify-center p-2" style={{ height: pakai * k }}><svg viewBox="0 0 400 300" className="h-full w-full" aria-hidden><rect x="90" y="8" width="220" height="92" rx="6" fill="#141a33" />{['print("Baris pertama")', 'print("Baris kedua")', 'print()', 'print("Selesai")'].map((t, n) => <text key={t} x="112" y={30 + n * 20} fontSize="11" fontFamily="monospace" fill="#eef0f4">{t}</text>)}<rect x="90" y="116" width="220" height="110" rx="6" fill="none" stroke="currentColor" strokeWidth="1.5" /><text x="102" y="136" fontSize="10" fill="currentColor">Output</text></svg></div>
+            <p className="border-t border-garis px-3 py-2 leading-relaxed" style={{ fontSize: huruf * k }}>Program ini punya empat baris. <b>Interpreter</b> membacanya satu per satu mulai dari baris 1. Ia tidak melompat dan tidak mengintip baris berikutnya.</p>
+          </div>
+        </div>
+      </div>
+      <p className="mt-1.5 text-xs text-tinta-2">Diperkecil menjadi 60%. {pakai < tinggi ? `Di layar setinggi ${layar} px, gambarnya dibatasi ${desimal(pakai)} px supaya penjelasannya terlihat.` : `Di layar setinggi ${layar} px, tinggi gambarnya ${desimal(pakai)} px.`}</p>
+    </div>
+  );
+}
+
 function TabPengaturan({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['pengaturan', a.id], queryFn: () => api<SkemaPengaturan>(`/aplikasi/${a.id}/pengaturan`) });
@@ -1116,6 +1139,7 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
               ))}
               {b.isian.some((i) => i.kunci === 'menu_lebar') && <PratinjauMenu susunan={cari('menu_samping')} nilai={String(nilai(cari('menu_samping')!))} lebar={angka(cari('menu_lebar'))} ringkas={angka(cari('menu_ringkas'))} huruf={angka(cari('menu_huruf'))} ikon={angka(cari('menu_ikon'))} jarak={angka(cari('menu_jarak'))} kotak={{ tinggi: angka(cari('cari_tinggi')), huruf: angka(cari('cari_huruf')), ikon: angka(cari('cari_ikon')), sudut: angka(cari('cari_sudut')) }} />}
               {b.isian.some((i) => i.kunci === 'soal_lebar') && <PratinjauSoal lebar={angka(cari('soal_lebar'))} huruf={angka(cari('soal_huruf'))} hurufKode={angka(cari('kode_huruf'))} />}
+              {b.isian.some((i) => i.kunci === 'visual_tinggi') && <PratinjauVisual semua={angka(cari('huruf_semua'))} materi={angka(cari('materi_huruf'))} tinggi={angka(cari('visual_tinggi'))} lebar={angka(cari('visual_lebar'))} huruf={angka(cari('visual_huruf'))} />}
             </div>
           </Kartu>
         </motion.div>
