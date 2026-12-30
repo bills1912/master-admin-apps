@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, Reorder, motion, useDragControls } from 'motion/react';
 import {
   Activity, AlertTriangle, CalendarCheck, ClipboardCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
-  ReceiptText, Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TicketPercent, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
+  ReceiptText, Banknote, Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TicketPercent, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
   ArrowDown, ArrowUp, GripVertical, Minus,
 } from 'lucide-react';
 import {
@@ -17,14 +17,15 @@ import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 import { TabPesanan, usePesanan } from './Pesanan';
-import { TabKodePromo } from './KodePromo';
+import { TabKodePromo, useKodePromo } from './KodePromo';
+import { TabReferral } from './Referral';
 import { TabUjiBeban } from './UjiBeban';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
 import { TabRekapPresensi } from './RekapPresensi';
 import { TabAbsensiManual } from './AbsensiManual';
 import { PetaTitik } from '../components/PetaTitik';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pesanan' | 'promo' | 'beban' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'pesanan' | 'referral' | 'promo' | 'beban' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
@@ -37,7 +38,8 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
   fitur: { label: 'Kendali fitur', ikon: <ToggleRight className="size-4" /> },
   pesanan: { label: 'Pesanan', ikon: <ReceiptText className="size-4" /> },
-  promo: { label: 'Promo & referral', ikon: <TicketPercent className="size-4" /> },
+  referral: { label: 'Referral', ikon: <Banknote className="size-4" /> },
+  promo: { label: 'Kode promo', ikon: <TicketPercent className="size-4" /> },
   beban: { label: 'Uji beban', ikon: <Zap className="size-4" /> },
   pengaturan: { label: 'Pengaturan', ikon: <Settings2 className="size-4" /> },
   integrasi: { label: 'Integrasi Auto POK', ikon: <Plug className="size-4" /> },
@@ -71,6 +73,7 @@ export function DetailAplikasi() {
     if (!a) return [];
     const t: Tab[] = ['ringkasan', ...(punya(a, 'pantauan') ? ['pantauan' as Tab] : []), pakaiSatker(a) ? 'satker' : 'pengguna'];
     if (punya(a, 'pesanan')) t.push('pesanan');
+    if (punya(a, 'kode-promo')) t.push('referral');
     if (punya(a, 'rekap-presensi')) t.push('rekap');
     if (punya(a, 'absensi-manual')) t.push('manual');
     if (punya(a, 'sesi')) t.push('sesi');
@@ -86,7 +89,8 @@ export function DetailAplikasi() {
     t.push('sambungan');
     return t;
   }, [a]);
-  const perlu = usePesanan(a).data?.perlu ?? 0;
+  const pesanan = usePesanan(a).data?.perlu ?? 0, cash = useKodePromo(a).data?.hadiah.filter((x) => x.status === 'menunggu').length ?? 0;
+  const lencana: Partial<Record<Tab, [number, string]>> = { pesanan: [pesanan, 'perlu disetujui'], referral: [cash, 'perlu ditransfer'] };
   useEffect(() => { if (tabs.length && !tabs.includes(tab)) setTab(tabs[0]); }, [tabs, tab]);
 
   if (daftar.isLoading) return <Memuat />;
@@ -109,7 +113,7 @@ export function DetailAplikasi() {
           {tabs.map((k) => (
             <button key={k} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }} className="relative flex items-center gap-1.5 rounded-xl px-3.5 py-2 whitespace-nowrap">
               {tab === k && <motion.span layoutId="tab-aplikasi" className="absolute inset-0 rounded-xl bg-hutan" transition={{ type: 'spring', stiffness: 450, damping: 34 }} />}
-              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{k === 'pengguna' && a.info?.istilah?.pengguna ? a.info.istilah.pengguna : k === 'pengguna' && a.info?.jenis === 'desktop' ? 'Laptop terpasang' : k === 'masuk' && a.info?.jenis === 'desktop' ? 'Login KipApp' : TAB_INFO[k].label}{k === 'pesanan' && perlu > 0 && <span className="angka grid h-5 min-w-5 place-items-center rounded-full bg-kuningan px-1.5 text-[11px] text-white" aria-label={`${perlu} perlu disetujui`}>{perlu}</span>}</span>
+              <span className={cx('relative flex items-center gap-1.5', tab === k ? 'text-kertas' : 'text-tinta-2')}>{TAB_INFO[k].ikon}{k === 'pengguna' && a.info?.istilah?.pengguna ? a.info.istilah.pengguna : k === 'pengguna' && a.info?.jenis === 'desktop' ? 'Laptop terpasang' : k === 'masuk' && a.info?.jenis === 'desktop' ? 'Login KipApp' : TAB_INFO[k].label}{(lencana[k]?.[0] ?? 0) > 0 && <span className="angka grid h-5 min-w-5 place-items-center rounded-full bg-kuningan px-1.5 text-[11px] text-white" aria-label={lencana[k]!.join(' ')}>{lencana[k]![0]}</span>}</span>
             </button>
           ))}
         </div>
@@ -129,6 +133,7 @@ export function DetailAplikasi() {
             {tab === 'riwayat' && <TabRiwayat a={a} />}
             {tab === 'fitur' && <TabFitur a={a} />}
             {tab === 'pesanan' && <TabPesanan a={a} />}
+            {tab === 'referral' && <TabReferral a={a} />}
             {tab === 'promo' && <TabKodePromo a={a} />}
             {tab === 'beban' && <TabUjiBeban a={a} />}
             {tab === 'pengaturan' && <TabPengaturan a={a} />}
@@ -263,6 +268,7 @@ function TabRingkasan({ a, pindah }: { a: Aplikasi; pindah: (t: Tab) => void }) 
           <div className="mt-4 flex flex-wrap gap-2">
             <Tombol kecil varian="kedua" onClick={() => pindah(multi ? 'satker' : 'pengguna')}>{multi ? 'Kelola satker' : 'Kelola pengguna'}</Tombol>
             {punya(a, 'pesanan') && <Tombol kecil varian="kedua" onClick={() => pindah('pesanan')}>Lihat pesanan</Tombol>}
+            {punya(a, 'kode-promo') && <Tombol kecil varian="kedua" onClick={() => pindah('referral')}>Cash referral</Tombol>}
             {punya(a, 'pengaturan') && <Tombol kecil varian="kedua" onClick={() => pindah('pengaturan')}>Pengaturan</Tombol>}
           </div>
         </Kartu>
