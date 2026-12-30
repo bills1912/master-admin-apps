@@ -461,6 +461,14 @@ r.post('/:id/kode-promo', h(async (req, res) => {
   await catat(req, 'buat_kode_promo', a.nama, { kode: hasil.kode, jenis: p.data.daftar[0].jenis, nilai: p.data.daftar.map((x) => x.nilai) });
   res.json(hasil);
 }));
+r.post('/:id/cash-referral/awal', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'kode-promo');
+  const p = z.object({ username: z.string().min(1).max(60), tahap: z.number().int().positive().max(500) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  await ke(a, 'POST', '/api/master/hadiah/awal', p.data);
+  await catat(req, 'ubah_cash_referral', a.nama, { ...p.data, status: 'dibayar' });
+  res.json({ ok: true });
+}));
 r.patch('/:id/cash-referral/:hadiah', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kode-promo');
   const id = z.coerce.number().int().positive().safeParse(req.params.hadiah), p = z.object({ status: z.enum(['menunggu', 'dibayar', 'batal']) }).strict().safeParse(req.body);

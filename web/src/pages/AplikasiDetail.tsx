@@ -89,7 +89,7 @@ export function DetailAplikasi() {
     t.push('sambungan');
     return t;
   }, [a]);
-  const pesanan = usePesanan(a).data?.perlu ?? 0, cash = useKodePromo(a).data?.hadiah.filter((x) => x.status === 'menunggu').length ?? 0;
+  const pesanan = usePesanan(a).data?.perlu ?? 0, kode = useKodePromo(a).data, cash = (kode?.hadiah.filter((x) => x.status === 'menunggu').length ?? 0) + (kode?.mendatang?.length ?? 0);
   const lencana: Partial<Record<Tab, [number, string]>> = { pesanan: [pesanan, 'perlu disetujui'], referral: [cash, 'perlu ditransfer'] };
   useEffect(() => { if (tabs.length && !tabs.includes(tab)) setTab(tabs[0]); }, [tabs, tab]);
 
