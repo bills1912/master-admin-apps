@@ -32,7 +32,9 @@ tiruan.use((req, res, next) => {
   next();
 });
 let alamatResmi: string | undefined;
-tiruan.get('/api/master/info', (_q, r) => r.json({ alamat: alamatResmi, aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo'] }));
+tiruan.get('/api/master/info', (_q, r) => r.json({ alamat: alamatResmi, aplikasi: 'tiruan', nama: 'Tiruan', protokol: 1, peran: [{ kode: 'admin', nama: 'Admin' }], jumlahSatker: 1, jumlahPengguna: 2, fitur: ['kode-promo', 'pesanan'] }));
+tiruan.get('/api/master/pesanan', (_q, r) => r.json({ perlu: 1, menunggu: [], riwayat: [] }));
+tiruan.post('/api/master/pesanan/:kode/:aksi', (_q, r) => r.json({ ok: true, sampai: null }));
 tiruan.get('/api/master/kode', (_q, r) => r.json({ aturan: { teman: 10, awal: 10, tahap: 5, batas: 100 }, hadiah: [], kode: [], paket: [], periode: [], pengajak: [] }));
 tiruan.post('/api/master/kode', (_q, r) => r.json({ kode: ['1BLN-ABCDE'] }));
 tiruan.post('/api/master/kode/:kode/hapus', (_q, r) => r.json({ ok: true }));
@@ -129,6 +131,20 @@ test('kode promo diteruskan ke aplikasi dan tercatat', async () => {
   await a.patch(`${cash}/abc`).set('X-CSRF-Token', csrf).send({ status: 'dibayar' }).expect(400);
   await a.patch(`${url}/..%2Finfo`).set('X-CSRF-Token', csrf).send({ aktif: false }).expect(400);
   assert.ok((await a.get('/api/riwayat')).body.baris.some((b: any) => b.aksi === 'buat_kode_promo'));
+  await ag().get(url).expect(401);
+});
+
+test('persetujuan pesanan diteruskan dan tercatat', async () => {
+  const { a, csrf } = m;
+  const url = `/api/aplikasi/${(await a.get('/api/aplikasi')).body[0].id}/pesanan`;
+  assert.equal((await a.get(`${url}?cari=${encodeURIComponent('budi & x')}`).expect(200)).body.perlu, 1);
+  assert.equal(diterima.at(-1)?.path, '/api/master/pesanan?cari=budi%20%26%20x');
+  await a.post(`${url}/TMP-1-ABC/lunas`).send({}).expect(403);
+  await a.post(`${url}/TMP-1-ABC/lunas`).set('X-CSRF-Token', csrf).send({}).expect(200);
+  assert.equal(diterima.at(-1)?.path, '/api/master/pesanan/TMP-1-ABC/lunas');
+  await a.post(`${url}/TMP-1-ABC/hapus`).set('X-CSRF-Token', csrf).send({}).expect(400);
+  await a.post(`${url}/..%2Finfo/lunas`).set('X-CSRF-Token', csrf).send({}).expect(400);
+  assert.ok((await a.get('/api/riwayat')).body.baris.some((b: any) => b.aksi === 'setujui_pesanan'));
   await ag().get(url).expect(401);
 });
 

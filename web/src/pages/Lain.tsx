@@ -19,6 +19,7 @@ const NAMA_AKSI: Record<string, string> = {
   akhiri_sesi: 'Akhiri sesi pengguna', akhiri_semua_sesi_satker: 'Keluarkan semua pengguna satker', ubah_pengaturan_aplikasi: 'Ubah pengaturan aplikasi', ubah_kendali_fitur: 'Ubah kendali fitur aplikasi', hapus_undangan: 'Hapus undangan', tautan_undangan_baru: 'Buat ulang tautan undangan',
   alamat_diperbarui: 'Alamat aplikasi diperbarui otomatis',
   ubah_cash_referral: 'Ubah status cash referral',
+  setujui_pesanan: 'Setujui pembayaran pesanan', tolak_pesanan: 'Tolak pesanan', refund_pesanan: 'Refund pesanan',
   edit_kode_promo: 'Edit kode promo atau akses', hapus_kode_promo: 'Hapus kode promo atau akses',
   uji_beban: 'Menjalankan uji beban',
   buat_kode_promo: 'Buat kode promo atau akses', ubah_kode_promo: 'Nyalakan atau matikan kode',

@@ -487,6 +487,20 @@ r.post('/:id/kode-promo/:kode/hapus', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+r.get('/:id/pesanan', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'pesanan');
+  const cari = String(req.query.cari ?? '').trim().slice(0, 60);
+  res.json(await ke(a, 'GET', `/api/master/pesanan${cari ? `?cari=${encodeURIComponent(cari)}` : ''}`));
+}));
+r.post('/:id/pesanan/:kode/:aksi', h(async (req, res) => {
+  const a = await ambil(req); wajibFitur(a, 'pesanan');
+  const kode = z.string().regex(/^[A-Z0-9-]{4,60}$/).safeParse(req.params.kode), aksi = z.enum(['lunas', 'batal', 'refund']).safeParse(req.params.aksi);
+  if (!kode.success || !aksi.success) return res.status(400).json({ pesan: 'Data tidak valid.' });
+  const hasil = await ke(a, 'POST', `/api/master/pesanan/${kode.data}/${aksi.data}`);
+  await catat(req, { lunas: 'setujui_pesanan', batal: 'tolak_pesanan', refund: 'refund_pesanan' }[aksi.data], a.nama, { kode: kode.data });
+  res.json(hasil);
+}));
+
 const wajibBeban = (a: BarisAplikasi) => { if (a.info?.aplikasi !== 'tempa') throw new GalatAplikasi('Uji beban hanya tersedia untuk Tempa.', 400); };
 r.get('/:id/uji-beban', h(async (req, res) => {
   const a = await ambil(req); wajibBeban(a);
