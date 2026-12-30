@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity, AlertTriangle, CalendarCheck, ClipboardCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TicketPercent, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
+  Minus,
 } from 'lucide-react';
 import {
   api, pakaiSatker, punya, type Aplikasi, type Angka, type FiturApp, type IsianPengaturan, type KendaliFitur, type PengecualianFitur, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
@@ -961,6 +962,40 @@ function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
   );
 }
 
+const desimal = (n: number) => n.toLocaleString('id-ID');
+function Geser({ i, nilai, ubah }: { i: IsianPengaturan; nilai: number; ubah: (v: number) => void }) {
+  const { min = 0, max = 100, langkah = 1, satuan = '', bawaan } = i, id = `geser-${i.kunci}`;
+  const geser = (n: number) => ubah(Math.min(max, Math.max(min, n)));
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3"><label htmlFor={id} className="text-[13px] font-semibold">{i.label}</label><output htmlFor={id} className="font-semibold tabular-nums">{desimal(nilai)}{satuan === '%' ? '%' : ` ${satuan}`}</output></div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <button type="button" aria-label={`Kurangi ${i.label.toLowerCase()}`} disabled={nilai <= min} onClick={() => geser(nilai - langkah)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-garis transition hover:border-tinta-2/40 disabled:opacity-40"><Minus className="size-4" /></button>
+        <input id={id} type="range" min={min} max={max} step={langkah} value={nilai} onChange={(e) => ubah(Number(e.target.value))} className="h-10 min-w-0 flex-1 cursor-pointer accent-hutan" />
+        <button type="button" aria-label={`Tambah ${i.label.toLowerCase()}`} disabled={nilai >= max} onClick={() => geser(nilai + langkah)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-garis transition hover:border-tinta-2/40 disabled:opacity-40"><Plus className="size-4" /></button>
+      </div>
+      <p className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-tinta-2"><span>{i.bantuan}</span>{bawaan !== undefined && nilai !== bawaan && <button type="button" onClick={() => ubah(bawaan)} className="font-semibold text-hutan underline underline-offset-2">Kembalikan ke {desimal(bawaan)}{satuan === '%' ? '%' : ` ${satuan}`}</button>}</p>
+    </div>
+  );
+}
+function PratinjauSoal({ lebar, huruf, hurufKode }: { lebar: number; huruf: number; hurufKode: number }) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-[13px] font-semibold">Pratinjau</span>
+      <div className="overflow-x-auto rounded-2xl border border-garis bg-kertas-2/60 p-3">
+        <div className="grid min-w-[640px] items-stretch gap-3" style={{ gridTemplateColumns: `minmax(0, ${lebar}fr) minmax(0, ${100 - lebar}fr)` }}>
+          <div className="rounded-2xl border border-garis bg-kartu p-4 leading-[1.6]" style={{ fontSize: huruf }}>
+            <b className="block" style={{ fontSize: '1.08em' }}>Situasinya</b>
+            <p className="mt-1.5">Seorang nasabah memulai bulan dengan saldo 200000. Ia menyetor 75000, lalu beberapa hari kemudian menarik 50000. Buku tabungannya mencatat saldo setelah setiap transaksi.</p>
+          </div>
+          <pre className="overflow-hidden rounded-2xl bg-[#0f1117] p-4 font-mono leading-[1.65] whitespace-pre-wrap text-[#eef0f4]" style={{ fontSize: hurufKode }}>{'saldo = 200_000\nprint(f"Saldo awal: {saldo}")\n# Tentukan perubahan nilai saldo.\nsaldo += ...'}</pre>
+        </div>
+      </div>
+      <p className="mt-1.5 text-xs text-tinta-2">Petunjuk {desimal(lebar)}%, command line {desimal(100 - lebar)}%. Ukuran hurufnya sama dengan yang tampil di Tempa.</p>
+    </div>
+  );
+}
+
 function TabPengaturan({ a }: { a: Aplikasi }) {
   const qc = useQueryClient(); const { beri } = useNotif();
   const q = useQuery({ queryKey: ['pengaturan', a.id], queryFn: () => api<SkemaPengaturan>(`/aplikasi/${a.id}/pengaturan`) });
@@ -1009,6 +1044,7 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
                     <Isian label={i.label} bantuan={i.bantuan} type={i.jenis === 'angka' ? 'number' : 'text'} min={i.min} max={i.max} value={String(nilai(i) ?? '')}
                       onChange={(e) => set(i, i.jenis === 'angka' ? Number(e.target.value) : e.target.value)} />
                   )}
+                  {i.jenis === 'geser' && <Geser i={i} nilai={Number(nilai(i))} ubah={(v) => set(i, v)} />}
                   {i.jenis === 'peta' && (() => {
                     const iLat = cari(i.kunciLat), iLng = cari(i.kunciLng), iRad = cari(i.kunciRadius), iTol = cari(i.kunciToleransi);
                     if (!iLat || !iLng) return null;
@@ -1029,6 +1065,7 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
                   {i.jenis === 'pilihan' && i.bantuan && <p className="mt-1.5 text-xs text-tinta-2">{i.bantuan}</p>}
                 </div>
               ))}
+              {b.isian.some((i) => i.kunci === 'soal_lebar') && <PratinjauSoal lebar={angka(cari('soal_lebar'))} huruf={angka(cari('soal_huruf'))} hurufKode={angka(cari('kode_huruf'))} />}
             </div>
           </Kartu>
         </motion.div>
