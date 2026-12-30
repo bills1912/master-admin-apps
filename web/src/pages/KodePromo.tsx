@@ -57,7 +57,7 @@ function IsianKode({ label, bantuan, kode, ubah, acak }: { label: string; bantua
   );
 }
 
-const UMUM = { kuota: '', sampai: '', varian: 'pro', organisasi: '', catatan: '' };
+const UMUM = { kuota: '', sampai: '', varian: 'pro', organisasi: '', catatan: '', tampil: true };
 const tanggalIso = (ms: number) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
 function FormKode({ a, d, lama, buka, tutup, segar }: { a: Aplikasi; d: KodePromoApp; lama: KodePromo | null; buka: boolean; tutup: () => void; segar: () => void }) {
   const { beri } = useNotif();
@@ -70,7 +70,7 @@ function FormKode({ a, d, lama, buka, tutup, segar }: { a: Aplikasi; d: KodeProm
     if (lama) {
       setJenis(lama.jenis); setBeda(false); setDiketik(true); setSatu({ kode: lama.kode, nilai: String(lama.nilai) });
       setPeriode(lama.periode?.split(',') ?? d.periode.map((p) => p.nilai)); setUntuk(lama.untuk?.split(',') ?? []);
-      setF({ kuota: String(lama.kuota), sampai: lama.sampai ? tanggalIso(lama.sampai) : '', varian: lama.varian, organisasi: lama.organisasi ?? '', catatan: lama.catatan ?? '' });
+      setF({ kuota: String(lama.kuota), sampai: lama.sampai ? tanggalIso(lama.sampai) : '', varian: lama.varian, organisasi: lama.organisasi ?? '', catatan: lama.catatan ?? '', tampil: lama.tampil !== false });
       return;
     }
     setBeda(false); setF(UMUM); setPeriode(d.periode.map((p) => p.nilai)); setUntuk([]); setDiketik(false);
@@ -117,6 +117,7 @@ function FormKode({ a, d, lama, buka, tutup, segar }: { a: Aplikasi; d: KodeProm
         <PilihTanggal label="Berlaku sampai (boleh kosong)" nilai={f.sampai} ubah={(t) => setF({ ...f, sampai: t })} />
         {f.sampai && <Tombol kecil varian="hantu" onClick={() => setF({ ...f, sampai: '' })}>Hapus batas tanggal</Tombol>}
         {!promo && <Isian label="Nama tim (boleh kosong)" value={f.organisasi} maxLength={80} bantuan="Mentor dengan nama tim yang sama bisa melihat progres anggotanya." onChange={(e) => setF({ ...f, organisasi: e.target.value })} />}
+        {promo && <div className="flex items-center gap-3 rounded-xl bg-kertas-2/60 p-3 text-sm"><span className="min-w-0 flex-1"><b className="block">Tampilkan di halaman depan Tempa</b><span className="text-tinta-2">Matikan untuk kode khusus yang hanya kamu bagikan sendiri.</span></span><Sakelar nilai={f.tampil} ubah={(v) => setF({ ...f, tampil: v })} ariaLabel="Tampilkan di halaman depan Tempa" /></div>}
         <Isian label="Catatan (boleh kosong)" value={f.catatan} maxLength={120} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
       </div>
     </Jendela>
@@ -134,7 +135,7 @@ function BarisKode({ a, k, salin, segar, edit }: { a: Aplikasi; k: KodePromo; sa
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56">
-        <div className="flex flex-wrap items-center gap-2"><code className="text-[15px] font-bold break-all">{k.kode}</code>{k.jenis === 'akses' && <Lencana warna="biru">Akses tim</Lencana>}{!k.aktif ? <Lencana>Dimatikan</Lencana> : lewat ? <Lencana warna="merah">Kedaluwarsa</Lencana> : habis ? <Lencana warna="emas">Kuota habis</Lencana> : null}</div>
+        <div className="flex flex-wrap items-center gap-2"><code className="text-[15px] font-bold break-all">{k.kode}</code>{k.jenis === 'akses' ? <Lencana warna="biru">Akses tim</Lencana> : k.tampil === false && <Lencana>Tidak di halaman depan</Lencana>}{!k.aktif ? <Lencana>Dimatikan</Lencana> : lewat ? <Lencana warna="merah">Kedaluwarsa</Lencana> : habis ? <Lencana warna="emas">Kuota habis</Lencana> : null}</div>
         <div className="mt-0.5 text-[13px] text-tinta-2">{ket}</div>
       </div>
       <span className="flex sm:order-last"><Sakelar nilai={k.aktif} disabled={ubah.isPending} ubah={(v) => ubah.mutate(v)} ariaLabel={`Kode ${k.kode} aktif`} /></span>

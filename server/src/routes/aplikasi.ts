@@ -447,7 +447,7 @@ r.patch('/:id/kendali-fitur', h(async (req, res) => {
 const KodeBaru = z.object({
   jenis: z.enum(['diskon', 'akses']), kode: z.string().trim().max(40).default(''), nilai: z.number().int().positive().max(1100), kuota: z.number().int().positive().max(5000),
   sampai: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(''), varian: z.string().regex(/^[a-z]{1,20}$/).default('pro'), organisasi: z.string().trim().max(80).default(''), catatan: z.string().trim().max(120).default(''),
-  periode: z.array(z.string().max(10)).min(1).max(5).optional(), untuk: z.array(z.string().max(20)).max(10).optional(),
+  periode: z.array(z.string().max(10)).min(1).max(5).optional(), untuk: z.array(z.string().max(20)).max(10).optional(), tampil: z.boolean().optional(),
 }).strict();
 r.get('/:id/kode-promo', h(async (req, res) => {
   const a = await ambil(req); wajibFitur(a, 'kode-promo');
