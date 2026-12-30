@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, Reorder, motion, useDragControls } from 'motion/react';
 import {
   Activity, AlertTriangle, CalendarCheck, ClipboardCheck, ArrowLeft, Building2, CheckCircle2, ChevronDown, CloudDownload, Copy, ExternalLink, Gauge, History, KeyRound, Link2, LogIn, LogOut, Monitor, MonitorSmartphone,
   Pencil, Plug, Plus, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TicketPercent, ToggleRight, Trash2, Unlock, UserPlus, Users, X, XCircle, Zap,
-  Minus,
+  ArrowDown, ArrowUp, GripVertical, Minus,
 } from 'lucide-react';
 import {
   api, pakaiSatker, punya, type Aplikasi, type Angka, type FiturApp, type IsianPengaturan, type KendaliFitur, type PengecualianFitur, type KunciApp, type LogMasukApp, type PantauanApp, type PenggunaApp, type SatkerApp, type SesiApp, type SkemaPengaturan,
@@ -964,7 +964,7 @@ function JendelaFitur({ a, d, f, tutup, simpan, memuat }: {
 
 const desimal = (n: number) => n.toLocaleString('id-ID');
 function Geser({ i, nilai, ubah }: { i: IsianPengaturan; nilai: number; ubah: (v: number) => void }) {
-  const { min = 0, max = 100, langkah = 1, satuan = '', bawaan } = i, id = `geser-${i.kunci}`;
+  const { min = 0, max = 100, langkah = 1, satuan = '' } = i, bawaan = typeof i.bawaan === 'number' ? i.bawaan : undefined, id = `geser-${i.kunci}`;
   const geser = (n: number) => ubah(Math.min(max, Math.max(min, n)));
   return (
     <div>
@@ -975,6 +975,33 @@ function Geser({ i, nilai, ubah }: { i: IsianPengaturan; nilai: number; ubah: (v
         <button type="button" aria-label={`Tambah ${i.label.toLowerCase()}`} disabled={nilai >= max} onClick={() => geser(nilai + langkah)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-garis transition hover:border-tinta-2/40 disabled:opacity-40"><Plus className="size-4" /></button>
       </div>
       <p className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-tinta-2"><span>{i.bantuan}</span>{bawaan !== undefined && nilai !== bawaan && <button type="button" onClick={() => ubah(bawaan)} className="font-semibold text-hutan underline underline-offset-2">Kembalikan ke {desimal(bawaan)}{satuan === '%' ? '%' : ` ${satuan}`}</button>}</p>
+    </div>
+  );
+}
+type ItemUrutan = NonNullable<IsianPengaturan['item']>[number];
+function BarisUrutan({ m, tampil, awal, akhir, geser, ubah }: { m: ItemUrutan; tampil: boolean; awal: boolean; akhir: boolean; geser: (n: number) => void; ubah: (v: boolean) => void }) {
+  const seret = useDragControls(), tombol = 'grid size-10 place-items-center rounded-lg text-tinta-2 transition hover:bg-kertas-2 hover:text-tinta disabled:opacity-30';
+  return (
+    <Reorder.Item value={m.kunci} dragListener={false} dragControls={seret} className="flex items-center gap-1 border-b border-garis/60 bg-kartu py-1.5 pr-3 last:border-0">
+      <span aria-hidden onPointerDown={(e) => seret.start(e)} className="hidden size-10 cursor-grab touch-none place-items-center text-tinta-2/60 active:cursor-grabbing sm:grid"><GripVertical className="size-4" /></span>
+      <span className={cx('min-w-0 flex-1 pl-3 text-sm sm:pl-0', !tampil && 'text-tinta-2')}><span className="font-semibold">{m.label}</span>{(m.keterangan || m.tetap) && <span className="block text-xs text-tinta-2">{m.tetap ? 'Selalu tampil' : m.keterangan}</span>}</span>
+      <button type="button" aria-label={`Naikkan ${m.label}`} disabled={awal} onClick={() => geser(-1)} className={tombol}><ArrowUp className="size-4" /></button>
+      <button type="button" aria-label={`Turunkan ${m.label}`} disabled={akhir} onClick={() => geser(1)} className={tombol}><ArrowDown className="size-4" /></button>
+      <Sakelar nilai={tampil} disabled={m.tetap} ubah={ubah} ariaLabel={`Tampilkan ${m.label}`} />
+    </Reorder.Item>
+  );
+}
+function Urutan({ i, nilai, ubah }: { i: IsianPengaturan; nilai: string; ubah: (v: string) => void }) {
+  const daftar = nilai.split(',').map((x) => ({ kunci: x.replace(/^-/, ''), tampil: !x.startsWith('-') }));
+  const tulis = (d: typeof daftar) => ubah(d.map((x) => (x.tampil ? '' : '-') + x.kunci).join(','));
+  const pindah = (n: number, arah: number) => { const d = [...daftar], [x] = d.splice(n, 1); d.splice(n + arah, 0, x!); tulis(d); };
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-xs text-tinta-2"><span>{daftar.filter((x) => x.tampil).length} dari {daftar.length} menu tampil</span>
+        {typeof i.bawaan === 'string' && nilai !== i.bawaan && <button type="button" onClick={() => ubah(String(i.bawaan))} className="py-1 font-semibold text-hutan underline underline-offset-2">Kembalikan ke susunan awal</button>}</div>
+      <Reorder.Group axis="y" values={daftar.map((x) => x.kunci)} onReorder={(k: string[]) => tulis(k.map((y) => daftar.find((x) => x.kunci === y)!))} className="overflow-hidden rounded-2xl border border-garis">
+        {daftar.map((x, n) => { const m = i.item?.find((y) => y.kunci === x.kunci); return m && <BarisUrutan key={x.kunci} m={m} tampil={x.tampil} awal={n === 0} akhir={n === daftar.length - 1} geser={(a) => pindah(n, a)} ubah={(v) => tulis(daftar.map((y) => (y.kunci === x.kunci ? { ...y, tampil: v } : y)))} />; })}
+      </Reorder.Group>
     </div>
   );
 }
@@ -1044,6 +1071,7 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
                     <Isian label={i.label} bantuan={i.bantuan} type={i.jenis === 'angka' ? 'number' : 'text'} min={i.min} max={i.max} value={String(nilai(i) ?? '')}
                       onChange={(e) => set(i, i.jenis === 'angka' ? Number(e.target.value) : e.target.value)} />
                   )}
+                  {i.jenis === 'urutan' && <Urutan i={i} nilai={String(nilai(i))} ubah={(v) => set(i, v)} />}
                   {i.jenis === 'geser' && <Geser i={i} nilai={Number(nilai(i))} ubah={(v) => set(i, v)} />}
                   {i.jenis === 'peta' && (() => {
                     const iLat = cari(i.kunciLat), iLng = cari(i.kunciLng), iRad = cari(i.kunciRadius), iTol = cari(i.kunciToleransi);
