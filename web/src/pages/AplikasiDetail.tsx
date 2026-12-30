@@ -1007,10 +1007,11 @@ function Urutan({ i, nilai, ubah }: { i: IsianPengaturan; nilai: string; ubah: (
 }
 function PratinjauMenu({ susunan, nilai, lebar, ringkas, huruf, ikon, jarak }: { susunan?: IsianPengaturan; nilai: string; lebar: number; ringkas: number; huruf: number; ikon: number; jarak: number }) {
   const label = nilai.split(',').filter((x) => !x.startsWith('-')).slice(0, 6).map((x) => susunan?.item?.find((m) => m.kunci === x)?.label ?? x);
+  const rapat = (r: boolean) => (r ? ringkas < 72 : lebar < 200);
   const kolom = (r: boolean) => (
-    <div className="shrink-0 overflow-hidden rounded-2xl border border-garis bg-kartu p-3" style={{ width: r ? ringkas : lebar }}>
+    <div className="shrink-0 overflow-hidden rounded-2xl border border-garis bg-kartu py-3" style={{ width: r ? ringkas : lebar, paddingInline: rapat(r) ? 8 : 12 }}>
       {label.map((l, n) => (
-        <div key={l} className={cx('flex items-center gap-3 rounded-xl font-semibold', r ? 'justify-center' : 'px-3', n === 1 ? 'bg-hutan-muda text-hutan' : 'text-tinta-2')} style={{ fontSize: huruf, paddingBlock: jarak, lineHeight: 1.5 }}>
+        <div key={l} className={cx('flex items-center rounded-xl font-semibold', r ? 'justify-center' : rapat(r) ? 'gap-2 px-2' : 'gap-3 px-3', n === 1 ? 'bg-hutan-muda text-hutan' : 'text-tinta-2')} style={{ fontSize: huruf, paddingBlock: jarak, lineHeight: 1.5 }}>
           <span className="shrink-0 rounded-md border-2 border-current" style={{ width: ikon, height: ikon }} />{!r && <span className="truncate">{l}</span>}
         </div>
       ))}
