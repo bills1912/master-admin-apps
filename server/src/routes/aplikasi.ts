@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { one, q } from '../db.js';
 import { catat } from '../lib/auth.js';
 import { dekripsi, enkripsi, sidik } from '../lib/enkripsi.js';
+import { batalkan, keadaan, mulai } from '../lib/beban.js';
 import { GalatAplikasi, panggil, panggilBerkas, periksaUrl } from '../lib/klien.js';
 
 export const r = Router();
@@ -485,6 +486,23 @@ r.post('/:id/kode-promo/:kode/hapus', h(async (req, res) => {
   await catat(req, 'hapus_kode_promo', a.nama, { kode: kode.data });
   res.json({ ok: true });
 }));
+
+const wajibBeban = (a: BarisAplikasi) => { if (a.info?.aplikasi !== 'tempa') throw new GalatAplikasi('Uji beban hanya tersedia untuk Tempa.', 400); };
+r.get('/:id/uji-beban', h(async (req, res) => {
+  const a = await ambil(req); wajibBeban(a);
+  const u = keadaan(a.id);
+  res.json({ jalan: u && !u.selesai ? { maks: u.maks, sedang: u.sedang, tahap: u.tahap } : null,
+    riwayat: await q('SELECT id, waktu, tahap, henti, oleh FROM uji_beban WHERE aplikasi_id = $1 ORDER BY id DESC LIMIT 10', [a.id]) });
+}));
+r.post('/:id/uji-beban', h(async (req, res) => {
+  const a = await ambil(req); wajibBeban(a);
+  const p = z.object({ maks: z.union([z.literal(25), z.literal(50), z.literal(100), z.literal(200)]) }).strict().safeParse(req.body);
+  if (!p.success) return res.status(400).json({ pesan: 'Pilih jumlah orang yang tersedia.' });
+  await mulai(a.id, a.url, p.data.maks, req.akun!.username);
+  await catat(req, 'uji_beban', a.nama, { maks: p.data.maks });
+  res.json({ ok: true });
+}));
+r.post('/:id/uji-beban/batal', h(async (req, res) => { const a = await ambil(req); batalkan(a.id); res.json({ ok: true }); }));
 
 const IzinKunci = z.enum(['baca', 'unggah', 'tetapkan']);
 r.get('/:id/kunci-integrasi', h(async (req, res) => {

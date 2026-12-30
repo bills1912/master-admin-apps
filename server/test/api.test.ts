@@ -22,6 +22,8 @@ const RAHASIA = 'rahasia-aplikasi-tiruan-minimal-32-karakter!!';
 const diterima: { method: string; path: string; body: any }[] = [];
 const tiruan = express();
 tiruan.use(express.raw({ type: '*/*' }));
+tiruan.get('/', (_q, r) => r.type('html').send('<script src="/a.js"></script><script src="https://lain.example/b.js"></script>'));
+tiruan.get('/a.js', (_q, r) => r.type('js').send('1'));
 tiruan.use((req, res, next) => {
   const isi = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const harap = crypto.createHmac('sha256', RAHASIA).update(`${req.method}\n${req.originalUrl}\n${req.get('x-master-waktu')}\n${req.get('x-master-nonce')}\n${crypto.createHash('sha256').update(isi).digest('hex')}`).digest('hex');
@@ -172,6 +174,20 @@ test('akun master tambahan & riwayat', async () => {
   const rw = await a.get('/api/riwayat').expect(200);
   const aksi = rw.body.baris.map((b: any) => b.aksi);
   for (const x of ['tambah_aplikasi', 'tambah_satker', 'aktifkan_2fa', 'tambah_akun_master']) assert.ok(aksi.includes(x), x);
+});
+
+test('uji beban hanya untuk Tempa, satu per satu, dan tersimpan', async () => {
+  const { a, csrf } = m, id = (await a.get('/api/aplikasi')).body[0].id, kirim = (b: object) => a.post(`/api/aplikasi/${id}/uji-beban`).set('X-CSRF-Token', csrf).send(b);
+  await kirim({ maks: 25 }).expect(400);
+  await pool.query(`UPDATE aplikasi SET info = jsonb_set(info, '{aplikasi}', '"tempa"'), dicek_pada = now() WHERE id = $1`, [id]);
+  await kirim({ maks: 5000 }).expect(400);
+  await a.post(`/api/aplikasi/${id}/uji-beban`).send({ maks: 25 }).expect(403);
+  await kirim({ maks: 25 }).expect(200);
+  await kirim({ maks: 25 }).expect((r) => assert.ok([409, 429].includes(r.status)));
+  let d: any; for (let i = 0; i < 100; i++) { d = (await a.get(`/api/aplikasi/${id}/uji-beban`).expect(200)).body; if (!d.jalan) break; await new Promise((s) => setTimeout(s, 50)); }
+  assert.equal(d.riwayat.length, 1);
+  assert.deepEqual(d.riwayat[0].tahap.map((t: any) => [t.orang, t.permintaan, t.gagal]), [[10, 20, 0], [25, 50, 0]]);
+  await kirim({ maks: 25 }).expect(429);
 });
 
 test('penguncian akun setelah 5 kali gagal', async () => {

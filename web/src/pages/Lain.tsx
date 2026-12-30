@@ -20,6 +20,7 @@ const NAMA_AKSI: Record<string, string> = {
   alamat_diperbarui: 'Alamat aplikasi diperbarui otomatis',
   ubah_cash_referral: 'Ubah status cash referral',
   edit_kode_promo: 'Edit kode promo atau akses', hapus_kode_promo: 'Hapus kode promo atau akses',
+  uji_beban: 'Menjalankan uji beban',
   buat_kode_promo: 'Buat kode promo atau akses', ubah_kode_promo: 'Nyalakan atau matikan kode',
   buat_kunci_integrasi: 'Buat kunci integrasi', ubah_kunci_integrasi: 'Ubah izin kunci integrasi', cabut_kunci_integrasi: 'Cabut kunci integrasi',
   hubungkan_auto_pok: 'Hubungkan Auto POK', putuskan_auto_pok: 'Putuskan Auto POK',

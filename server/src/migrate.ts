@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS perangkat_tepercaya (
   kedaluwarsa TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS perangkat_akun_idx ON perangkat_tepercaya(akun_id);
+CREATE TABLE IF NOT EXISTS uji_beban (
+  id SERIAL PRIMARY KEY,
+  aplikasi_id INT NOT NULL REFERENCES aplikasi(id) ON DELETE CASCADE,
+  waktu TIMESTAMPTZ NOT NULL DEFAULT now(),
+  tahap JSONB NOT NULL,
+  henti TEXT,
+  oleh TEXT
+);
 `;
 
 export async function migrate() {

@@ -16,12 +16,13 @@ import { JendelaSatker, PilihWarna, bukaAplikasi } from './Aplikasi';
 import { LogoAplikasi } from '../components/LogoAplikasi';
 import { ChipVersiAplikasi } from '../components/ChipVersi';
 import { TabKodePromo } from './KodePromo';
+import { TabUjiBeban } from './UjiBeban';
 import { TabIntegrasiFasih } from './IntegrasiFasih';
 import { TabRekapPresensi } from './RekapPresensi';
 import { TabAbsensiManual } from './AbsensiManual';
 import { PetaTitik } from '../components/PetaTitik';
 
-type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'promo' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
+type Tab = 'ringkasan' | 'pantauan' | 'satker' | 'pengguna' | 'rekap' | 'manual' | 'sesi' | 'masuk' | 'riwayat' | 'fitur' | 'promo' | 'beban' | 'pengaturan' | 'integrasi' | 'fasih' | 'kunci' | 'sambungan';
 const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   ringkasan: { label: 'Ringkasan', ikon: <Gauge className="size-4" /> },
   pantauan: { label: 'Pantauan', ikon: <Activity className="size-4" /> },
@@ -34,6 +35,7 @@ const TAB_INFO: Record<Tab, { label: string; ikon: ReactNode }> = {
   riwayat: { label: 'Riwayat', ikon: <History className="size-4" /> },
   fitur: { label: 'Kendali fitur', ikon: <ToggleRight className="size-4" /> },
   promo: { label: 'Promo & referral', ikon: <TicketPercent className="size-4" /> },
+  beban: { label: 'Uji beban', ikon: <Zap className="size-4" /> },
   pengaturan: { label: 'Pengaturan', ikon: <Settings2 className="size-4" /> },
   integrasi: { label: 'Integrasi Auto POK', ikon: <Plug className="size-4" /> },
   fasih: { label: 'Fasih SM', ikon: <CloudDownload className="size-4" /> },
@@ -72,6 +74,7 @@ export function DetailAplikasi() {
     if (punya(a, 'riwayat')) t.push('riwayat');
     if (punya(a, 'kendali-fitur')) t.push('fitur');
     if (punya(a, 'kode-promo')) t.push('promo');
+    if (a.info?.aplikasi === 'tempa') t.push('beban');
     if (punya(a, 'pengaturan')) t.push('pengaturan');
     if (punya(a, 'integrasi-pok')) t.push('integrasi');
     if (punya(a, 'integrasi-fasih')) t.push('fasih');
@@ -121,6 +124,7 @@ export function DetailAplikasi() {
             {tab === 'riwayat' && <TabRiwayat a={a} />}
             {tab === 'fitur' && <TabFitur a={a} />}
             {tab === 'promo' && <TabKodePromo a={a} />}
+            {tab === 'beban' && <TabUjiBeban a={a} />}
             {tab === 'pengaturan' && <TabPengaturan a={a} />}
             {tab === 'integrasi' && <TabIntegrasiPok a={a} />}
             {tab === 'fasih' && <TabIntegrasiFasih a={a} />}
