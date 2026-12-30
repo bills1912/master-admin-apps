@@ -1005,6 +1005,25 @@ function Urutan({ i, nilai, ubah }: { i: IsianPengaturan; nilai: string; ubah: (
     </div>
   );
 }
+function PratinjauMenu({ susunan, nilai, lebar, ringkas, huruf, ikon, jarak }: { susunan?: IsianPengaturan; nilai: string; lebar: number; ringkas: number; huruf: number; ikon: number; jarak: number }) {
+  const label = nilai.split(',').filter((x) => !x.startsWith('-')).slice(0, 6).map((x) => susunan?.item?.find((m) => m.kunci === x)?.label ?? x);
+  const kolom = (r: boolean) => (
+    <div className="shrink-0 overflow-hidden rounded-2xl border border-garis bg-kartu p-3" style={{ width: r ? ringkas : lebar }}>
+      {label.map((l, n) => (
+        <div key={l} className={cx('flex items-center gap-3 rounded-xl font-semibold', r ? 'justify-center' : 'px-3', n === 1 ? 'bg-hutan-muda text-hutan' : 'text-tinta-2')} style={{ fontSize: huruf, paddingBlock: jarak, lineHeight: 1.5 }}>
+          <span className="shrink-0 rounded-md border-2 border-current" style={{ width: ikon, height: ikon }} />{!r && <span className="truncate">{l}</span>}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div>
+      <span className="mb-1.5 block text-[13px] font-semibold">Pratinjau ukuran sebenarnya</span>
+      <div className="flex items-start gap-3 overflow-x-auto rounded-2xl border border-garis bg-kertas-2/60 p-3">{kolom(false)}{kolom(true)}</div>
+      <p className="mt-1.5 text-xs text-tinta-2">Di laptop 1.366 px, isi halaman mendapat {desimal(1366 - lebar)} px, atau {desimal(1366 - ringkas)} px saat menu diringkas.</p>
+    </div>
+  );
+}
 function PratinjauSoal({ lebar, huruf, hurufKode }: { lebar: number; huruf: number; hurufKode: number }) {
   return (
     <div>
@@ -1093,6 +1112,7 @@ function TabPengaturan({ a }: { a: Aplikasi }) {
                   {i.jenis === 'pilihan' && i.bantuan && <p className="mt-1.5 text-xs text-tinta-2">{i.bantuan}</p>}
                 </div>
               ))}
+              {b.isian.some((i) => i.kunci === 'menu_lebar') && <PratinjauMenu susunan={cari('menu_samping')} nilai={String(nilai(cari('menu_samping')!))} lebar={angka(cari('menu_lebar'))} ringkas={angka(cari('menu_ringkas'))} huruf={angka(cari('menu_huruf'))} ikon={angka(cari('menu_ikon'))} jarak={angka(cari('menu_jarak'))} />}
               {b.isian.some((i) => i.kunci === 'soal_lebar') && <PratinjauSoal lebar={angka(cari('soal_lebar'))} huruf={angka(cari('soal_huruf'))} hurufKode={angka(cari('kode_huruf'))} />}
             </div>
           </Kartu>
